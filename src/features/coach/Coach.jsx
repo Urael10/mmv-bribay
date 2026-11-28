@@ -16,6 +16,7 @@ import {
 } from '../../domain/informe'
 import Icono from '../../ui/Icono'
 import {archivos} from '../../platform/archivos'
+import {avisoIA} from '../../domain/avisoIA'
 import {textoKcal} from '../../domain/gasto'
 
 const fFecha = f => {
@@ -339,14 +340,12 @@ export function Informe({ses, reg, manual}) {
                     minute: '2-digit',
                     hour12: false
                   })}
-                  {actual ? ' con la semana en curso: pedilo de nuevo al terminarla.' : '.'} La IA
-                  solo ve estos totales; son orientaciones generales, no consejo médico.
+                  {actual ? ' con la semana en curso: pedilo de nuevo al terminarla.' : '.'}
                 </small>
               </div>
             ) : (
               <p className="mu" style={{marginTop: 0}}>
-                Pedile al coach una lectura de la semana: qué salió bien, qué mejorar y un plan
-                chico. Solo se le envían los números de arriba (sin fotos, recorridos ni nombres de ejercicios).
+                Pedile al coach una lectura de la semana: qué salió bien, qué mejorar y un plan chico.
               </p>
             )}
             <div className="row" style={{marginTop: 8}}>
@@ -354,6 +353,9 @@ export function Informe({ses, reg, manual}) {
                 {coach ? 'Actualizar consejos' : 'Pedir consejos al coach'}
               </button>
             </div>
+            <small className="mu" style={{display: 'block', marginTop: 6}}>
+              {avisoIA('coach')} Son orientaciones generales, no consejo médico.
+            </small>
             {ocupado && (
               <div className="skeleton-shimmer" style={{borderRadius: 'var(--r-md)', padding: 'var(--sp-3)', margin: 'var(--sp-3) 0', border: '1px solid var(--bd-sutil)'}}>
                 <div style={{display: 'flex', alignItems: 'center', gap: 'var(--sp-2)', marginBottom: 'var(--sp-2)'}}>

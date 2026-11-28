@@ -6,6 +6,7 @@ import {agregarEjercicio, resumenBloque} from '../../domain/biblioteca'
 import {registrarNombres} from '../../data/biblioteca'
 import {db, hoy, cfg} from '../../data/db'
 import {chica} from '../../services/img'
+import {avisoIA} from '../../domain/avisoIA'
 import {fechaDMA, nombreEjercicio} from '../../domain/formato'
 import {pedirIA} from '../../services/ia'
 import {tomarFoto} from '../../services/pendiente'
@@ -437,6 +438,9 @@ export default function Entreno() {
             </button>
             <input hidden type="file" accept="image/*" onChange={scan} />
           </label>
+          <small className="mu" style={{display: 'block', marginTop: 6}}>
+            {avisoIA('pizarra')}
+          </small>
           <p>{msg}</p>
           {fx && msg.startsWith('No pude') && (
             <p>

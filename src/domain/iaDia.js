@@ -137,6 +137,3 @@ export function estadoCache(cache, fecha, h) {
   if (!cache || cache.fecha !== fecha) return 'sin'
   return cache.huella === h ? 'vigente' : 'desactualizada'
 }
-
-export const AVISO_DIA =
-  'La IA solo ve los totales de hoy (sin fotos, nombres de comidas ni recorridos). Son orientaciones generales, no consejo médico. La lectura queda guardada en el teléfono hasta mañana.'

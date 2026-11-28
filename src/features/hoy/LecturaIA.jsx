@@ -2,7 +2,8 @@ import {useState, useMemo} from 'react'
 import {hoy, cfg} from '../../data/db'
 import {pedirIA} from '../../services/ia'
 import {leerLecturaGuardada, guardarLectura, anotarUso} from '../../data/iaDia'
-import {datosDia, hayDatosDia, huella, cuerpoDia, limpiarDia, armarCache, estadoCache, AVISO_DIA} from '../../domain/iaDia'
+import {datosDia, hayDatosDia, huella, cuerpoDia, limpiarDia, armarCache, estadoCache} from '../../domain/iaDia'
+import {avisoIA} from '../../domain/avisoIA'
 
 const hhmm = iso => {
   const d = new Date(iso)
@@ -81,7 +82,7 @@ export default function LecturaIA({d, metas, hora}) {
       )}
       {msg && <p className={msg.startsWith('No pude') ? 'warn' : 'mu'}>{msg}</p>}
       <small className="mu" style={{display: 'block'}}>
-        {AVISO_DIA}
+        {avisoIA('dia')} Son orientaciones generales, no consejo médico. La lectura queda guardada en el teléfono hasta mañana.
       </small>
     </div>
   )

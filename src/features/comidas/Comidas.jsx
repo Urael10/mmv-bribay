@@ -5,6 +5,7 @@ import {sentir} from '../../services/feedback'
 import {db, hoy, cfg, sembrar} from '../../data/db'
 import {pedirIA} from '../../services/ia'
 import {chica} from '../../services/img'
+import {avisoIA} from '../../domain/avisoIA'
 import NavFecha from '../../ui/NavFecha'
 import Icono from '../../ui/Icono'
 import {repartoMacros} from '../../domain/variacion'
@@ -482,9 +483,14 @@ function Agregar({base, atajos, plant, usarComida, agregar, libre, nuevo, usarPl
       </div>
       {esc && <Escaner alLeer={alLeerCodigo} cerrar={() => setEsc(false)} />}
       {cam && (
-        <div className="row" style={{marginTop: 8}}>
-          {foto('plato', <><Icono n="plato" tam={18} className="en-texto" /> Foto del plato</>)}
-          {foto('etiqueta', <><Icono n="etiqueta" tam={18} className="en-texto" /> Foto de etiqueta</>, true)}
+        <div style={{marginTop: 8}}>
+          <div className="row">
+            {foto('plato', <><Icono n="plato" tam={18} className="en-texto" /> Foto del plato</>)}
+            {foto('etiqueta', <><Icono n="etiqueta" tam={18} className="en-texto" /> Foto de etiqueta</>, true)}
+          </div>
+          <small className="mu" style={{display: 'block', marginTop: 6}}>
+            {avisoIA('comida')}
+          </small>
         </div>
       )}
       {!texto && (

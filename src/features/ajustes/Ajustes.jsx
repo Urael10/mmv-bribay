@@ -5,6 +5,7 @@ import {archivos} from '../../platform/archivos'
 import {diasDesde} from '../../domain/backup'
 import {edadDe, proteinaObjetivo, ultima, PROT_KG} from '../../domain/cuerpo'
 import {probarIA} from '../../services/ia'
+import {avisoIA} from '../../domain/avisoIA'
 import {CLAVE_MAPA} from '../../domain/mapa'
 import {INFO, fechaBuild, buscarActualizacion, actualizarAhora} from '../../version'
 import Icono from '../../ui/Icono'
@@ -300,7 +301,10 @@ function ProbarIA({modelo, onModelo}) {
     [ocupado, setOcupado] = useState(false)
   return (
     <>
-      <div className="row" style={{marginTop: 12}}>
+      <small className="mu" style={{display: 'block', marginTop: 8}}>
+        {avisoIA('prueba')}
+      </small>
+      <div className="row" style={{marginTop: 8}}>
         <button
           className="ghost"
           disabled={ocupado}
