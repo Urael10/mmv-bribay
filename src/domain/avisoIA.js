@@ -10,7 +10,7 @@ export function avisoIA(tipo) {
   switch (tipo) {
     case 'dia':
       return (
-        'Se envía a Google (Gemini) con tu clave: los totales numéricos de hoy (sueño, check-in, agua, calorías y macros, tus metas de kcal y proteína, pasos y entreno) — sin fotos, sin nombres de comidas ni de ejercicios, sin recorridos.' +
+        'Se envía a Google (Gemini) con tu clave: los totales numéricos de hoy (sueño, check-in, agua, calorías y macros, tus metas de kcal y proteína, pasos, actividades y entreno) — sin fotos, sin nombres de comidas ni de ejercicios, sin recorridos.' +
         ' ' +
         PLAN_GRATUITO
       )
