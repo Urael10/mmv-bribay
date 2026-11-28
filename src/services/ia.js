@@ -9,6 +9,21 @@ const retirado = m => /no longer|not found|deprecat|not supported for generateco
 const claveMala = m => /api key not valid|api_key_invalid|invalid api key|permission denied|api key expired/i.test(m || '')
 const demora = ms => new Promise(r => setTimeout(r, ms))
 export const URL_IA = 'https://generativelanguage.googleapis.com/v1beta'
+export const TIMEOUT_TEXTO_MS = 30_000
+export const TIMEOUT_IMAGEN_MS = 60_000
+export const TIMEOUT_TOTAL_TEXTO_MS = 60_000
+export const TIMEOUT_TOTAL_IMAGEN_MS = 120_000
+export const TIMEOUT_PRUEBA_MS = 15_000
+
+export const esCuerpoConImagen = cuerpo => typeof cuerpo === 'string' && /"inline_?data"/i.test(cuerpo)
+
+const esAborto = (e, ac) => Boolean(ac?.signal?.aborted || e?.name === 'AbortError')
+
+const limpiarClave = (txt, key) => {
+  let s = String(txt || '').replace(/([?&]key=)[^&\s]+/gi, '$1[clave]')
+  if (key && String(key).length >= 6) s = s.split(String(key)).join('[clave]')
+  return s
+}
 
 const codigoDe = (j, st) => j?.error?.code || st
 export const esCuota = (j, st) => codigoDe(j, st) === 429 || CUOTA.test(j?.error?.message || '')
@@ -49,41 +64,63 @@ export async function pedirIA({
   espera = demora,
   pedir = fetch,
   intentos = 3,
-  alt = 'cargá la sesión manual'
+  alt = 'cargá la sesión manual',
+  timeoutMs,
+  timeoutTotalMs
 }) {
   const lista = [...new Set(modelos.filter(Boolean))]
+  const conImagen = esCuerpoConImagen(cuerpo)
+  const msPeticion = timeoutMs ?? (conImagen ? TIMEOUT_IMAGEN_MS : TIMEOUT_TEXTO_MS)
+  const msTotal = timeoutTotalMs ?? (conImagen ? TIMEOUT_TOTAL_IMAGEN_MS : TIMEOUT_TOTAL_TEXTO_MS)
+  const inicio = Date.now()
   let ult = '',
     cod = '',
     mod = '',
-    clase = '', // 'cuota' | 'sobrecarga' | 'red' | 'formato' | 'otro'
+    clase = '', // 'cuota' | 'sobrecarga' | 'red' | 'timeout' | 'formato' | 'otro'
     espSeg = null,
     n = 0
   for (let k = 0; k < lista.length; k++) {
     const m = lista[k]
     for (let i = 0; i < intentos; i++) {
+      const restante = msTotal - (Date.now() - inicio)
+      if (restante <= 0) break
       if (n++)
         prog(
-          clase === 'red'
-            ? `Sin conexión con Google. Reintentando… (${n})`
-            : clase === 'formato'
-              ? `La IA contestó raro. Reintentando… (${n})`
-              : `Google está con alta demanda. Reintentando… (${n})`
+          clase === 'timeout'
+            ? `Google tardó demasiado. Reintentando… (${n})`
+            : clase === 'red'
+              ? `Sin conexión con Google. Reintentando… (${n})`
+              : clase === 'formato'
+                ? `La IA contestó raro. Reintentando… (${n})`
+                : `Google está con alta demanda. Reintentando… (${n})`
         )
+      const ac = new AbortController()
+      const timer = setTimeout(() => ac.abort(), Math.min(msPeticion, restante))
       let r, j
       try {
-        r = await pedir(`${URL_IA}/models/${m}:generateContent?key=${key}`, {
+        r = await pedir(`${URL_IA}/models/${m}:generateContent`, {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: cuerpo
+          headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
+          body: cuerpo,
+          signal: ac.signal
         })
         j = await r.json()
       } catch (e) {
-        ult = 'No hay conexión con Google.'
-        clase = 'red'
-        cod = 'red'
+        if (esAborto(e, ac)) {
+          ult = 'La IA tardó demasiado en responder.'
+          clase = 'timeout'
+          cod = 'timeout'
+        } else {
+          ult = 'No hay conexión con Google.'
+          clase = 'red'
+          cod = 'red'
+        }
         mod = m
+        if (msTotal - (Date.now() - inicio) <= 0) break
         await espera(1500 * (i + 1))
         continue
+      } finally {
+        clearTimeout(timer)
       }
       if (!j.error) {
         const c = j.candidates?.[0],
@@ -102,10 +139,11 @@ export async function pedirIA({
         clase = 'formato'
         cod = c.finishReason || 'formato'
         mod = m
+        if (msTotal - (Date.now() - inicio) <= 0) break
         await espera(1000 * (i + 1))
         continue
       }
-      ult = j.error.message || 'Error de la IA'
+      ult = limpiarClave(j.error.message || 'Error de la IA', key)
       cod = codigoDe(j, r?.status)
       mod = m
       if (retirado(ult)) {
@@ -121,8 +159,10 @@ export async function pedirIA({
       }
       if (!esSobrecarga(j, r?.status)) throw new Error(ult + detalle(cod, m))
       clase = 'sobrecarga'
+      if (msTotal - (Date.now() - inicio) <= 0) break
       await espera(2000 * (i + 1))
     }
+    if (msTotal - (Date.now() - inicio) <= 0) break
   }
   const d = detalle(cod, mod)
   if (clase === 'cuota')
@@ -136,6 +176,7 @@ export async function pedirIA({
     )
   if (clase === 'sobrecarga')
     throw new Error('Google tiene alta demanda en este momento. Probá de nuevo en unos minutos o ' + alt + '.' + d)
+  if (clase === 'timeout') throw new Error('La IA tardó demasiado en responder. Probá de nuevo o ' + alt + '.' + d)
   if (clase === 'red') throw new Error('No hay conexión con Google. Revisá tu internet o ' + alt + '.' + d)
   if (clase === 'formato') throw new Error(ult + ' Probá con otra foto más nítida o ' + alt + '.' + d)
   throw new Error(ult + (retirado(ult) ? ' → Tocá «Probar la IA» en Ajustes para elegir otro modelo.' : '') + d)
@@ -143,18 +184,23 @@ export async function pedirIA({
 
 // Diagnóstico para Ajustes → «Probar la IA». Hace 2 consultas chicas: lista de modelos y un «ok» con el modelo elegido.
 // Devuelve {lineas: [texto…], sugeridos: [nombre…]}; nunca lanza.
-export async function probarIA({key, modelo, pedir = fetch}) {
+export async function probarIA({key, modelo, pedir = fetch, timeoutMs = TIMEOUT_PRUEBA_MS}) {
   const lineas = [],
     sugeridos = []
   if (!key) return {lineas: ['No cargaste la clave de IA.'], sugeridos}
+  const ac1 = new AbortController()
+  const t1 = setTimeout(() => ac1.abort(), timeoutMs)
   try {
-    const r = await pedir(`${URL_IA}/models?pageSize=200&key=${key}`),
+    const r = await pedir(`${URL_IA}/models?pageSize=200`, {
+        headers: {'x-goog-api-key': key},
+        signal: ac1.signal
+      }),
       j = await r.json()
     if (j.error) {
       lineas.push(
         claveMala(j.error.message) || [400, 401, 403].includes(codigoDe(j, r.status))
           ? '❌ Google no aceptó la clave.'
-          : `❌ Lista de modelos: ${j.error.message} [código ${codigoDe(j, r.status)}]`
+          : `❌ Lista de modelos: ${limpiarClave(j.error.message, key)} [código ${codigoDe(j, r.status)}]`
       )
       return {lineas, sugeridos}
     }
@@ -169,15 +215,20 @@ export async function probarIA({key, modelo, pedir = fetch}) {
         ? `✅ El modelo «${modelo}» existe.`
         : `⚠️ El modelo «${modelo}» no figura entre los disponibles para tu clave.`
     )
-  } catch {
-    lineas.push('❌ No hay conexión con Google.')
+  } catch (e) {
+    lineas.push(esAborto(e, ac1) ? '❌ Google tardó demasiado en responder.' : '❌ No hay conexión con Google.')
     return {lineas, sugeridos}
+  } finally {
+    clearTimeout(t1)
   }
+  const ac2 = new AbortController()
+  const t2 = setTimeout(() => ac2.abort(), timeoutMs)
   try {
-    const r = await pedir(`${URL_IA}/models/${modelo}:generateContent?key=${key}`, {
+    const r = await pedir(`${URL_IA}/models/${modelo}:generateContent`, {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({contents: [{parts: [{text: 'Respondé solo con la palabra: ok'}]}]})
+        headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
+        body: JSON.stringify({contents: [{parts: [{text: 'Respondé solo con la palabra: ok'}]}]}),
+        signal: ac2.signal
       }),
       j = await r.json()
     if (!j.error) lineas.push(`✅ «${modelo}» responde.`)
@@ -188,9 +239,11 @@ export async function probarIA({key, modelo, pedir = fetch}) {
           ' Probá con otro modelo de la lista.'
       )
     else if (esSobrecarga(j, r.status)) lineas.push(`⚠️ «${modelo}» está con alta demanda ahora. Probá con otro modelo.`)
-    else lineas.push(`❌ «${modelo}»: ${j.error.message} [código ${codigoDe(j, r.status)}]`)
-  } catch {
-    lineas.push('❌ No hay conexión con Google.')
+    else lineas.push(`❌ «${modelo}»: ${limpiarClave(j.error.message, key)} [código ${codigoDe(j, r.status)}]`)
+  } catch (e) {
+    lineas.push(esAborto(e, ac2) ? '❌ Google tardó demasiado en responder.' : '❌ No hay conexión con Google.')
+  } finally {
+    clearTimeout(t2)
   }
   return {lineas, sugeridos}
 }

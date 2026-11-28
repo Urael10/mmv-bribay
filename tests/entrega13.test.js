@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {pedirIA, probarIA, leerJSON, segundosDeEspera, esCuota, esSobrecarga} from '../src/services/ia.js'
+import {pedirIA, probarIA, leerJSON, segundosDeEspera, esCuota, esSobrecarga, esCuerpoConImagen} from '../src/services/ia.js'
 
 const resp = (status, j) => async () => ({status, json: async () => j})
 const ok = txt => ({candidates: [{content: {parts: [{text: txt}]}, finishReason: 'STOP'}]})
@@ -104,7 +104,7 @@ test('clasificadores: cuota vs sobrecarga y segundos de espera', () => {
 
 test('probarIA: clave buena + modelo que existe y responde; sugiere solo los flash con generateContent', async () => {
   const pedir = async (url, o) =>
-    o
+    o?.method === 'POST'
       ? {status: 200, json: async () => ok('ok')}
       : {
           status: 200,
@@ -130,11 +130,125 @@ test('probarIA: clave mala, modelo inexistente, cuota y sin conexión (nunca lan
   r = await probarIA({key: 'k', modelo: 'm', pedir: async () => { throw new Error('x') }})
   assert.match(r.lineas.join(' '), /No hay conexión/)
   const pedir = async (url, o) =>
-    o
+    o?.method === 'POST'
       ? {status: 429, json: async () => ({error: {code: 429, message: 'quota. retry in 10s'}})}
       : {status: 200, json: async () => ({models: [{name: 'models/otro-flash', supportedGenerationMethods: ['generateContent']}]})}
   r = await probarIA({key: 'k', modelo: 'viejo', pedir})
   assert.ok(r.lineas.some(l => /no figura/.test(l)))
   assert.ok(r.lineas.some(l => /límite gratuito[\s\S]*10 s/.test(l)))
   assert.deepEqual(r.sugeridos, ['otro-flash'])
+})
+
+test('seguridad: la clave viaja en header x-goog-api-key, nunca en la URL (pedirIA y probarIA)', async () => {
+  const secreto = 'AIzaSyClaveSecretaDePrueba123'
+  const vistas = []
+  const pedir = async (url, opts) => {
+    vistas.push({url, opts})
+    return url.includes('/models?')
+      ? {status: 200, json: async () => ({models: [{name: 'models/gemini-flash', supportedGenerationMethods: ['generateContent']}]})}
+      : {status: 200, json: async () => ok('{"ok":true}')}
+  }
+  await pedirIA({...base, key: secreto, pedir})
+  await probarIA({key: secreto, modelo: 'gemini-flash', pedir})
+  assert.equal(vistas.length, 3)
+  for (const {url, opts} of vistas) {
+    assert.doesNotMatch(url, /key=/)
+    assert.equal(url.includes(secreto), false)
+    assert.equal(opts?.headers?.['x-goog-api-key'], secreto)
+    if (opts?.method === 'POST') assert.equal(opts.headers['Content-Type'], 'application/json')
+  }
+})
+
+test('timeout: aborta por AbortController con el mensaje esperado, sin tratarse como cuota ni sumar reintentos', async () => {
+  let llamadas = 0
+  const pedir = (url, {signal}) =>
+    new Promise((_, reject) => {
+      llamadas++
+      signal.addEventListener('abort', () => {
+        const err = new Error('aborted')
+        err.name = 'AbortError'
+        reject(err)
+      })
+    })
+  await assert.rejects(
+    pedirIA({...base, pedir, timeoutMs: 15, timeoutTotalMs: 500}),
+    e => {
+      assert.match(e.message, /tardó demasiado en responder/)
+      assert.match(e.message, /\[código timeout · b\]/)
+      assert.doesNotMatch(e.message, /límite gratuito|cuota/)
+      return true
+    }
+  )
+  assert.equal(llamadas, 6, 'respeta intentos existentes (3 por modelo) sin sumar nuevos')
+})
+
+test('timeout total en pedirIA: corta antes de llegar a 6 × timeout', async () => {
+  let llamadas = 0
+  const pedir = (url, {signal}) =>
+    new Promise((_, reject) => {
+      llamadas++
+      signal.addEventListener('abort', () => {
+        const err = new Error('aborted')
+        err.name = 'AbortError'
+        reject(err)
+      })
+    })
+  await assert.rejects(
+    pedirIA({...base, pedir, timeoutMs: 25, timeoutTotalMs: 40}),
+    /tardó demasiado en responder/
+  )
+  assert.ok(llamadas < 6, `esperaba cortar antes de 6 intentos, hizo ${llamadas}`)
+})
+
+test('timeout en probarIA: devuelve mensaje claro sin lanzar', async () => {
+  const pedir = (url, {signal}) =>
+    new Promise((_, reject) => {
+      signal.addEventListener('abort', () => {
+        const err = new Error('aborted')
+        err.name = 'AbortError'
+        reject(err)
+      })
+    })
+  const r = await probarIA({key: 'AIzaSyClavePrueba', modelo: 'm', pedir, timeoutMs: 15})
+  assert.match(r.lineas[0], /tardó demasiado/)
+})
+
+test('payload real con imagen (inline_data como en Comidas y Entreno) se detecta y respeta timeout', async () => {
+  const cuerpoImagen = JSON.stringify({
+    contents: [{parts: [{text: 'Analizá'}, {inline_data: {mime_type: 'image/jpeg', data: 'base64'}}]}],
+    generationConfig: {responseMimeType: 'application/json'}
+  })
+  assert.equal(esCuerpoConImagen(cuerpoImagen), true)
+  assert.equal(esCuerpoConImagen(JSON.stringify({contents: [{parts: [{text: 'solo texto'}]}]})), false)
+
+  const pedir = (url, {signal}) =>
+    new Promise((_, reject) => {
+      signal.addEventListener('abort', () => {
+        const err = new Error('aborted')
+        err.name = 'AbortError'
+        reject(err)
+      })
+    })
+  await assert.rejects(
+    pedirIA({...base, cuerpo: cuerpoImagen, pedir, timeoutMs: 15, timeoutTotalMs: 35}),
+    /tardó demasiado en responder/
+  )
+})
+
+test('la clave nunca aparece en mensajes de error aunque la devuelva el servidor', async () => {
+  const secreto = 'AIzaSySuperSecreta987654'
+  const pedir = async () => ({
+    status: 422,
+    json: async () => ({error: {code: 422, message: `Fallo en https://x?key=${secreto} con clave ${secreto}`}})
+  })
+  await assert.rejects(
+    pedirIA({...base, modelos: ['a'], key: secreto, intentos: 1, pedir}),
+    e => {
+      assert.equal(e.message.includes(secreto), false)
+      assert.match(e.message, /\[clave\]/)
+      return true
+    }
+  )
+  const r = await probarIA({key: secreto, modelo: 'm', pedir})
+  assert.equal(r.lineas.join(' ').includes(secreto), false)
 })
