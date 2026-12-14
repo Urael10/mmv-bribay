@@ -165,8 +165,8 @@ function Respaldo() {
       </p>
       <p className="mu">
         El archivo es texto legible, <b>sin cifrar</b>: si lo compartís o lo guardás fuera del dispositivo,
-        cualquiera que lo abra puede ver tus entrenos, comidas, medidas y rutas. Solo el registro privado
-        viaja cifrado; tu clave de IA no va en el archivo. Guardalo en un destino privado.
+        cualquiera que lo abra puede ver tus entrenos, comidas, medidas y rutas. Tu clave de IA no va en
+        el archivo. Guardalo en un destino seguro.
       </p>
       <div className="botonera">
         {puedeCompartir() && (

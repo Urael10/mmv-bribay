@@ -404,7 +404,6 @@ test('Ajustes.jsx valida antes de restaurar y ofrece exportar datos actuales sin
   assert.match(respaldo, /Exportar datos actuales antes de restaurar/)
   assert.match(respaldo, /Confirmar y restaurar/)
   assert.match(respaldo, /sin cifrar/)
-  assert.match(respaldo, /registro privado[\s\S]*cifrado/)
   assert.match(respaldo, /clave de IA no va/)
   assert.match(respaldo, /role=\{msg\.error \? 'alert' : 'status'\}/)
   assert.match(respaldo, /accept=\{nativo \? undefined : 'application\/json'\}/)
