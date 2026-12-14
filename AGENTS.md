@@ -38,7 +38,7 @@ App personal, local-first, de un solo usuario y un solo dispositivo: entrenamien
 - Nunca imprimas valores de secretos. Sin telemetría, analytics ni SDKs de terceros sin confirmación.
 
 ## PWA, Android y despliegue
-- `public/sw.js` es sensible: el nombre de caché es estático y no hay precaché. Cambia el service worker solo en una tarea aparte, con plan de prueba offline y de actualización.
+- `public/sw.js` es sensible: la caché se versiona por compilación (marcador `mv-__BUILD__` en el archivo, reemplazado al compilar; conserva la actual y la anterior) y fuera de `/assets/` va red primero; no hay precaché. Cambia el service worker solo en una tarea aparte, con plan de prueba offline y de actualización.
 - Cuida el fallback SPA de Cloudflare Pages: un asset antiguo inexistente puede devolver HTML con 200 y romper la carga.
 - El despliegue lo hace `.github/workflows/publicar.yml`: asume que un push a `main` puede desplegar.
 - No hagas `git commit` ni `git push` salvo que se pida.

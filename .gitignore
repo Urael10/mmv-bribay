@@ -2,3 +2,9 @@ node_modules
 dist
 .DS_Store
 *.log
+
+# Secretos: nunca versionar (la clave de IA vive en el dispositivo, no en el repo)
+.env
+.env.*
+!.env.example
+.wrangler/
