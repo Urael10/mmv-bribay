@@ -7,7 +7,4 @@ dist
 .env
 .env.*
 !.env.example
-# Firmas Android futuras (la debug.keystore ya versionada no se desversiona con esto)
-*.keystore
-*.jks
 .wrangler/
