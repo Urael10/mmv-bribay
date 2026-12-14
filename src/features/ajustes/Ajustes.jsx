@@ -163,6 +163,11 @@ function Respaldo() {
           <>Último backup: {d === 0 ? 'hoy' : `hace ${d} ${d === 1 ? 'día' : 'días'}`}.</>
         )}
       </p>
+      <p className="mu">
+        El archivo es texto legible, <b>sin cifrar</b>: si lo compartís o lo guardás fuera del dispositivo,
+        cualquiera que lo abra puede ver tus entrenos, comidas, medidas y rutas. Tu clave de IA no va en
+        el archivo. Guardalo en un destino seguro.
+      </p>
       <div className="botonera">
         {puedeCompartir() && (
           <button className="pri" disabled={ocupado} onClick={() => hacer(true)}>
