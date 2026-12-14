@@ -1,25 +1,24 @@
 # ESTADO (se sobrescribe en cada cierre)
-Actualizado: 2026-11-27
-Versión (package.json): 0.52.0 · HEAD: 5d60187 (prueba) · HEAD publicado: 8885f63 (main)
-Línea base: npm test 726/726 · build OK · 27/11/2026 (código de 0896ae4)
+Actualizado: 2026-12-14
+Versión (package.json): 0.52.0 · Entrega 51 · HEAD previo: cf4148c (prueba y main) + este commit de docs
+Línea base histórica: npm test 726/726 · build OK · 27/11/2026 (código de 0896ae4). No es la línea base del HEAD actual.
 
 ## Último relevo
-Tarea: revisión de pendientes Android contra el código (solo lectura).
-Archivos: ninguno modificado (árbol limpio en 5d60187).
-Commits: ninguno en esta sesión.
-Prueba manual local (usuario): Respaldo() en el navegador (exportar, importar, confirmar y restaurar, archivo roto rechazado) probada el 28/11/2026 — OK.
-Prueba manual APK (usuario): copia de seguridad probada en el APK ya instalado (sin cambios de código) el 28/11/2026 — funciona.
-Web de prueba, APK y producción: sin cambios respecto a 8885f63.
-No verificado: npm test y build en esta sesión; restauración de backups de versiones más antiguas que la anterior en producción; si el repo es público (por debug.keystore).
+Tarea: auditoría de solo lectura del repo (2026-12-14) + revisión externa de Gemini; módulo 1: docs al día y .gitignore defensivo, sin cambios de código.
+Archivos: docs/ESTADO.md, AGENTS.md, README.md, .gitignore.
+Verificado: repo público confirmado vía GitHub; ícono/splash Android hecho (af77cb3); allowBackup="false" aplicado (e3d7932); caché del SW por compilación (cf4148c); git ls-files por secretos devuelve solo android/app/debug.keystore (ningún .env versionado).
+No verificado: npm test y build del HEAD actual (los corre el CI al pushear a prueba); restauración de backups de versiones más antiguas que la anterior en producción; producción en vivo contra el repo.
 Ramas: se trabaja en prueba; main es producción. La prueba anterior (36358e0) está en respaldo/prueba-antigua.
 
 ## En curso
 (nada)
 
 ## Pendientes (orden)
-1) Personalizar ícono y pantalla de arranque (splash) Android: los recursos actuales son genéricos (opción B elegida; faltan definir detalles).
-2) Decidir allowBackup en android/app/src/main/AndroidManifest.xml (actualmente "true").
-3) Comprobar si el repo es público, por android/app/debug.keystore versionada.
+1) Aviso «backup sin cifrar» en la UI de Respaldo (el JSON lleva salud y trazos GPS en texto plano).
+2) Flag de sembrar() en src/data/db.js: si bulkAdd falla, igual marca semilla=1 y no reintenta.
+3) public/_headers con CSP básica compatible con Gemini/Open Food Facts/OSM.
+4) Firma Android release fuera del repo; decidir visibilidad del repo público y licencia.
+5) Higiene: src/features/maqueta/ sin uso, actions de publicar.yml, Dependabot.
 
 ## Plantilla de relevo
 RELEVO · AAAA-MM-DD · alias · modelo · esfuerzo
