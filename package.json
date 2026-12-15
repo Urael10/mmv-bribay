@@ -19,6 +19,7 @@
   "@capacitor/haptics": "^8.0.2",
   "@capacitor/local-notifications": "^8.3.1",
   "@capacitor/share": "^8.0.3",
+  "@capgo/background-geolocation": "8.6.5",
   "@fontsource/bebas-neue": "^5.3.0",
   "@fontsource/chakra-petch": "^5.3.0",
   "@fontsource/inter": "^5.3.0",

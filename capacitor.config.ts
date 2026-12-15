@@ -13,6 +13,8 @@ const config: CapacitorConfig = {
   // Mismo color que --bg (tokens.css) y theme-color de index.html: evita el destello blanco antes del primer dibujo.
   backgroundColor: '#0A0F14',
   server: {androidScheme: 'https'},
+  // Paso 0 GPS: sin el puente heredado, los callbacks de ubicación se cortan a los ~5 min en segundo plano.
+  android: {useLegacyBridge: true},
   plugins: {
     SystemBars: {
       // La app ya usa viewport-fit=cover y env(safe-area-inset-*): con «native» el WebView respeta esas medidas.

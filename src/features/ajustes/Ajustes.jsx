@@ -12,6 +12,8 @@ import Icono from '../../ui/Icono'
 import Recordatorios from '../recordatorios/Recordatorios'
 import {nivel as nivelFb, guardarNivel, sentir, confeti} from '../../services/feedback'
 import {NIVELES} from '../../domain/feedback'
+import {gpsNativo} from '../../platform/gpsNativo'
+import {resumirRegistroGps} from '../../domain/gpsNativo'
 
 function Version({onVersion}) {
   const [r, setR] = useState(null),
@@ -376,6 +378,81 @@ function MapaRutas() {
   )
 }
 
+// Paso 0 del motor GPS: prueba mínima en el APK. Solo verifica que el registro nativo
+// sigue grabando con la pantalla apagada; no guarda actividades ni toca tus datos.
+function PruebaGpsPaso0() {
+  const [estado, setEstado] = useState('sin empezar'),
+    [resumen, setResumen] = useState(null),
+    [error, setError] = useState('')
+  if (!gpsNativo.disponible()) {
+    return (
+      <section>
+        <h3>Prueba GPS pantalla apagada</h3>
+        <p className="mu">Esta prueba solo funciona en la app Android (APK). En la web, la pantalla debe quedar encendida para registrar.</p>
+      </section>
+    )
+  }
+  const leer = async () => {
+    try {
+      setResumen(resumirRegistroGps(await gpsNativo.leerRegistro(0)))
+    } catch (e) {
+      setError(String(e?.message || e))
+    }
+  }
+  return (
+    <section>
+      <h3>Prueba GPS pantalla apagada</h3>
+      <p>
+        Prueba del paso 0: tocá «Empezar», apagá la pantalla y salí 45 minutos (con un tramo quieto).
+        Al volver, tocá «Terminar y ver resultado». No guarda ninguna actividad.
+      </p>
+      <p className="mu">Estado: {estado}{error ? ` · Error: ${error}` : ''}</p>
+      {resumen && (
+        <p>
+          Puntos: {resumen.puntos} · Duración: {Math.round(resumen.duracionSeg / 60)} min · Hueco máximo:{' '}
+          {Math.round(resumen.huecoMaxSeg)} s
+          {resumen.precisionMediaM != null && ` · Precisión media: ±${Math.round(resumen.precisionMediaM)} m`}
+        </p>
+      )}
+      <div className="row">
+        <button
+          type="button"
+          onClick={async () => {
+            setError('')
+            try {
+              await gpsNativo.borrarRegistro()
+              await gpsNativo.iniciar(({error: e}) => e && setError(e))
+              setEstado('grabando (podés apagar la pantalla)')
+            } catch (e) {
+              setError(String(e?.message || e))
+            }
+          }}
+        >
+          Empezar
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          onClick={async () => {
+            try {
+              await gpsNativo.detener()
+            } catch (e) {
+              setError(String(e?.message || e))
+            }
+            setEstado('terminada')
+            await leer()
+          }}
+        >
+          Terminar y ver resultado
+        </button>
+        <button type="button" className="ghost" onClick={leer}>
+          Ver registro
+        </button>
+      </div>
+    </section>
+  )
+}
+
 export default function Ajustes({onVersion, irA}) {
   const [k, setK] = useState(cfg('key')),
     [m, setM] = useState(cfg('modelo', 'gemini-3.8-flash')),
@@ -396,6 +473,7 @@ export default function Ajustes({onVersion, irA}) {
       <Perfil />
       <Recordatorios />
       <MapaRutas />
+      <PruebaGpsPaso0 />
       <UsoIA />
       <section>
         <h3>Ajustes</h3>

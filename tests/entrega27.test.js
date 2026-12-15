@@ -371,6 +371,7 @@ test('ningún servicio toca mapa ni GPX; no hay fetch de teselas ni librería de
     '@capacitor/haptics', // Entrega 49 (v0.50.0): vibración del APK; solo lo importa src/platform/hapticos.js
     '@capacitor/local-notifications', // Entrega 41 (v0.42.0): recordatorios; solo lo importa src/platform/notificaciones.js
     '@capacitor/share', // Entrega 42: hoja de compartir del APK; solo lo importa src/platform/archivos.js
+    '@capgo/background-geolocation', // Paso 0 GPS pantalla apagada (8.6.5 exacto); solo lo importa src/platform/gpsNativo.js
     '@fontsource/bebas-neue',
     '@fontsource/chakra-petch',
     '@fontsource/inter',

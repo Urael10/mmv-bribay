@@ -160,7 +160,7 @@ test('reglas fijas y documentación: Dexie v11, appId y esquema intactos, sin de
   assert.equal(lock.packages[''].version, '0.52.0')
   assert.deepEqual(Object.keys(pkg.dependencies), [
     '@capacitor/android', '@capacitor/app', '@capacitor/core', '@capacitor/filesystem', '@capacitor/haptics',
-    '@capacitor/local-notifications', '@capacitor/share', '@fontsource/bebas-neue', '@fontsource/chakra-petch',
+    '@capacitor/local-notifications', '@capacitor/share', '@capgo/background-geolocation', '@fontsource/bebas-neue', '@fontsource/chakra-petch',
     '@fontsource/inter', 'barcode-detector', 'dexie', 'react', 'react-dom'
   ])
   assert.match(leer('CHANGELOG.md'), /^# Historial de versiones de MMV\s+## v0\.52\.0 · Entrega 51/)
