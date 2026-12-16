@@ -167,7 +167,7 @@ function Respaldo() {
       </p>
       <p className="mu">
         El archivo es texto legible, <b>sin cifrar</b>: si lo compartís o lo guardás fuera del dispositivo,
-        cualquiera que lo abra puede ver tus entrenos, comidas, medidas y rutas. Tu clave de IA no va en
+        cualquiera que lo abra puede ver tus entrenos, comidas, medidas y rutas, incluidas las trazas GPS exactas de tus salidas. Tu clave de IA no va en
         el archivo. Guardalo en un destino seguro.
       </p>
       <div className="botonera">
@@ -378,76 +378,95 @@ function MapaRutas() {
   )
 }
 
-// Paso 0 del motor GPS: prueba mínima en el APK. Solo verifica que el registro nativo
-// sigue grabando con la pantalla apagada; no guarda actividades ni toca tus datos.
+// Paso 0b del motor GPS: verifica el contrato del registro nativo en el teléfono real
+// (ids tras stop/start y tras clear, lectura paginada en caliente). No guarda actividades.
 function PruebaGpsPaso0() {
-  const [estado, setEstado] = useState('sin empezar'),
-    [resumen, setResumen] = useState(null),
-    [error, setError] = useState('')
+  const [paso, setPaso] = useState(0),
+    [tramos, setTramos] = useState([]),
+    [error, setError] = useState(''),
+    [veredicto, setVeredicto] = useState('')
   if (!gpsNativo.disponible()) {
     return (
       <section>
-        <h3>Prueba GPS pantalla apagada</h3>
+        <h3>Prueba GPS paso 0b</h3>
         <p className="mu">Esta prueba solo funciona en la app Android (APK). En la web, la pantalla debe quedar encendida para registrar.</p>
       </section>
     )
   }
-  const leer = async () => {
-    try {
-      setResumen(resumirRegistroGps(await gpsNativo.leerRegistro(0)))
-    } catch (e) {
-      setError(String(e?.message || e))
-    }
+  const rango = async () => {
+    const r = resumirRegistroGps(await gpsNativo.leerRegistro(0))
+    return r
   }
+  const anotar = (nombre, r) =>
+    setTramos(t => [...t, {nombre, puntos: r.puntos, primerId: r.primerId, ultimoId: r.ultimoId,
+      huecoMaxSeg: Math.round(r.huecoMaxSeg), precisionMediaM: r.precisionMediaM}])
+  const correr = async fn => {
+    setError('')
+    try { await fn() } catch (e) { setError(String(e?.message || e)) }
+  }
+  const botones = [
+    ['1 · Empezar tramo A (caminá 3–5 min, pantalla apagada)', async () => {
+      await gpsNativo.borrarRegistro()
+      await gpsNativo.iniciar(({error: e}) => e && setError(e))
+      setPaso(1)
+    }],
+    ['2 · Terminar A y empezar B (caminá 3–5 min)', async () => {
+      await gpsNativo.detener()
+      anotar('A', await rango())
+      await gpsNativo.iniciar(({error: e}) => e && setError(e))
+      setPaso(2)
+    }],
+    ['3 · Leer en caliente (B sigue grabando)', async () => {
+      anotar('A+B en caliente', await rango())
+      setPaso(3)
+    }],
+    ['4 · Terminar, borrar y empezar C (caminá 2 min)', async () => {
+      await gpsNativo.detener()
+      anotar('A+B final', await rango())
+      await gpsNativo.borrarRegistro()
+      await gpsNativo.iniciar(({error: e}) => e && setError(e))
+      setPaso(4)
+    }],
+    ['5 · Terminar y ver veredicto', async () => {
+      await gpsNativo.detener()
+      const c = await rango()
+      anotar('C tras clear', c)
+      setPaso(5)
+      setVeredicto(
+        c.puntos > 0
+          ? 'Registro vivo tras clear. Revisá que los ids de C sean mayores que los de A+B y no se repitan; pasá esta captura.'
+          : 'Sin puntos en C: el registro no retomó tras clear. Pasá esta captura.'
+      )
+    }]
+  ]
   return (
     <section>
-      <h3>Prueba GPS pantalla apagada</h3>
+      <h3>Prueba GPS paso 0b</h3>
       <p>
-        Prueba del paso 0: tocá «Empezar», apagá la pantalla y salí 45 minutos (con un tramo quieto).
-        Al volver, tocá «Terminar y ver resultado». No guarda ninguna actividad.
+        Verifica el registro nativo en este teléfono (~15 min, con tramos caminando y pantalla apagada).
+        Tocá los pasos en orden. No guarda ninguna actividad. Si ya está registrando, no da error: sigue.
       </p>
-      <p className="mu">Estado: {estado}{error ? ` · Error: ${error}` : ''}</p>
-      {resumen && (
-        <p>
-          Puntos: {resumen.puntos} · Duración: {Math.round(resumen.duracionSeg / 60)} min · Hueco máximo:{' '}
-          {Math.round(resumen.huecoMaxSeg)} s
-          {resumen.precisionMediaM != null && ` · Precisión media: ±${Math.round(resumen.precisionMediaM)} m`}
+      {error && <p>Error: {error}</p>}
+      {tramos.map((t, i) => (
+        <p key={i}>
+          {t.nombre}: {t.puntos} puntos · ids {t.primerId ?? '—'}–{t.ultimoId ?? '—'} · hueco máx{' '}
+          {t.huecoMaxSeg} s
+          {t.precisionMediaM != null && ` · precisión media ±${Math.round(t.precisionMediaM)} m`}
         </p>
-      )}
+      ))}
+      {veredicto && <p><b>{veredicto}</b></p>}
       <div className="row">
-        <button
-          type="button"
-          onClick={async () => {
-            setError('')
-            try {
-              await gpsNativo.borrarRegistro()
-              await gpsNativo.iniciar(({error: e}) => e && setError(e))
-              setEstado('grabando (podés apagar la pantalla)')
-            } catch (e) {
-              setError(String(e?.message || e))
-            }
-          }}
-        >
-          Empezar
-        </button>
-        <button
-          type="button"
-          className="ghost"
-          onClick={async () => {
-            try {
-              await gpsNativo.detener()
-            } catch (e) {
-              setError(String(e?.message || e))
-            }
-            setEstado('terminada')
-            await leer()
-          }}
-        >
-          Terminar y ver resultado
-        </button>
-        <button type="button" className="ghost" onClick={leer}>
-          Ver registro
-        </button>
+        {botones.map(([texto, fn], i) => (
+          <button key={texto} type="button" className={i === paso ? 'pri' : 'ghost'}
+            disabled={i !== paso} onClick={() => correr(fn)}>
+            {texto}
+          </button>
+        ))}
+        {paso >= 5 && (
+          <button type="button" className="ghost" onClick={() => { setPaso(0); setTramos([]); setVeredicto('') }}>
+            Repetir prueba
+          </button>
+        )}
       </div>
     </section>
   )
