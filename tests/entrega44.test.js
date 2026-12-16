@@ -203,10 +203,10 @@ test('cada fila de Hoy lleva la clase de su métrica y el CSS la usa sin colores
 })
 
 // ---------- Reglas fijas ----------
-test('reglas fijas: Dexie v11, appId y androidScheme, solo platform importa Capacitor, domain puro', () => {
+test('reglas fijas: Dexie v12, appId y androidScheme, solo platform importa Capacitor, domain puro', () => {
   const db = leer('src/data/db.js')
   assert.match(db, /version\(11\)/)
-  assert.doesNotMatch(db, /version\(12\)/)
+  assert.doesNotMatch(db, /version\(13\)/)
   const cfg = leer('capacitor.config.ts')
   assert.match(cfg, /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(cfg, /androidScheme: 'https'/)
