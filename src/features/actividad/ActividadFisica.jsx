@@ -29,6 +29,7 @@ import {
   normalizarLargoPaso, cerrarConteo, armarActividad, resumenActividades
 } from '../../domain/actividad'
 import {leerGasto} from '../../data/gasto'
+import MotorGps from './MotorGps'
 import {gastoDia, kcalDeActividad, textoKcal, AVISO_GASTO} from '../../domain/gasto'
 
 const K = {
@@ -878,6 +879,7 @@ export default function ActividadFisica({onVerRutas}) {
         onSiguiente={() => setFecha(f => sumaDias(f, 1))}
         extra={fecha !== hoy() && <button className="ghost mini" disabled={conteoActivo || cargando} onClick={() => setFecha(hoy())}>Volver a hoy</button>}
       />
+      <MotorGps />
       <ConteoPasos total={total} fecha={fecha} activo={conteoActivo} promedio={promedio} onActivoChange={setConteoActivo} onGuardar={guardarPasos} onSumar={sumarConteo} onSugerir={sugerir} onRuta={guardarRutaFila} cargando={cargando} />
       {errorCarga && <small role="alert" className="mu">{errorCarga}</small>}
       <h4>Agregar actividad</h4>
