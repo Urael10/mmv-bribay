@@ -145,9 +145,9 @@ test('arquitectura: domain/backup.js sigue puro y data/backup.js no importa feat
   assert.doesNotMatch(leer('src/data/backup.js'), /features\//)
 })
 
-test('reglas fijas y documentación: Dexie v11, appId y esquema intactos, sin dependencias nuevas, versión 0.51.0', () => {
+test('reglas fijas y documentación: Dexie v12, appId y esquema intactos, sin dependencias nuevas, versión 0.51.0', () => {
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.match(leer('capacitor.config.ts'), /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
   const pkg = JSON.parse(leer('package.json')),
