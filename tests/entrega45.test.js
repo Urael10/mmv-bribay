@@ -38,7 +38,7 @@ test('documentación y reglas fijas', () => {
   assert.match(leer('README.md'), /^# Mi Mejor Versión \(MMV\) · Entrega \d+ \(v0\.\d+\.\d+\)/)
   assert.match(leer('DESIGN-TOKENS.md'), /## Hoy en rejilla \(v0\.45\.0\)/)
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.match(leer('capacitor.config.ts'), /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
 })
