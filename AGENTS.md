@@ -41,6 +41,7 @@ App personal, local-first, de un solo usuario y un solo dispositivo: entrenamien
 - `public/sw.js` es sensible: la caché se versiona por compilación (marcador `mv-__BUILD__` en el archivo, reemplazado al compilar; conserva la actual y la anterior) y fuera de `/assets/` va red primero; no hay precaché. Cambia el service worker solo en una tarea aparte, con plan de prueba offline y de actualización.
 - Cuida el fallback SPA de Cloudflare Pages: un asset antiguo inexistente puede devolver HTML con 200 y romper la carga.
 - El despliegue lo hace `.github/workflows/publicar.yml`: asume que un push a `main` puede desplegar.
+- Firma Android: la única clave versionada es la de depuración (`android/app/debug.keystore`, a propósito, para instalar cada APK encima del anterior). Toda otra clave queda fuera del repo siempre, ni siquiera ignorada dentro del clon: la futura de release irá como secreto de CI con respaldo fuera del repo. Riesgo aceptado: la clave de depuración es pública, un APK falso firmado con ella se instalaría como actualización; instalar solo APK del CI propio. Si una clave de release llegara a pushearse, queda comprometida aunque se borre: se reemplaza, no alcanza con borrar el commit. Pasar a firma de release impedirá actualizar encima: exportar e importar datos.
 - No hagas `git commit` ni `git push` salvo que se pida.
 
 ## Diseño y UX (mobile-first, uso diario)

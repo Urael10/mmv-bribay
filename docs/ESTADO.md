@@ -17,7 +17,7 @@ Ramas: se trabaja en prueba; main es producción. La prueba anterior (36358e0) e
 1) Aviso «backup sin cifrar» en la UI de Respaldo (el JSON lleva salud y trazos GPS en texto plano).
 2) Flag de sembrar() en src/data/db.js: si bulkAdd falla, igual marca semilla=1 y no reintenta.
 3) public/_headers con CSP básica compatible con Gemini/Open Food Facts/OSM.
-4) Firma Android release fuera del repo; decidir visibilidad del repo público y licencia.
+4) Firma: clave de release protegida por .gitignore + tests/firma.test.js (módulo 5, 2026-12-16); decidir visibilidad del repo público y licencia. La debug sigue versionada a propósito; la de release nunca vive en el clon, irá como secreto de CI.
 5) Higiene: src/features/maqueta/ sin uso, actions de publicar.yml, Dependabot.
 
 ## Plantilla de relevo

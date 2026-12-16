@@ -181,7 +181,19 @@ test('versionCode = mayor·10000 + menor·100 + parche: 0.41.0 → 4100 y siempr
 test('los .gitignore no tapan lo que el CI necesita y sí dejan afuera lo que se genera', () => {
   const raiz = lineasActivas(leer('.gitignore'))
   assert.ok(raiz.includes('node_modules') && raiz.includes('dist'))
-  for (const l of raiz) assert.doesNotMatch(l, /android|keystore|\.jar|gradle/, 'el .gitignore de la raíz tapa algo de Android: ' + l)
+  // Módulo firma: las únicas líneas que pueden mencionar keystore/.jks son
+  // los patrones exactos que tapan claves de release y la negación de la debug.
+  const firmaPermitidas = new Set([
+    '*.[jJ][kK][sS]',
+    '*.[kK][eE][yY][sS][tT][oO][rR][eE]',
+    '*.[kK][eE][yY][sS][tT][oO][rR][eE].*',
+    '*.[jJ][kK][sS].*',
+    '[kK][eE][yY][sS][tT][oO][rR][eE].[pP][rR][oO][pP][eE][rR][tT][iI][eE][sS]',
+    '!android/app/debug.keystore'
+  ])
+  for (const l of raiz)
+    if (!firmaPermitidas.has(l))
+      assert.doesNotMatch(l, /android|keystore|\.jks|\.jar|gradle/i, 'el .gitignore de la raíz tapa algo de Android: ' + l)
   const a = lineasActivas(leer('android/.gitignore'))
   for (const generado of ['build/', 'capacitor-cordova-android-plugins', 'app/src/main/assets/public', 'app/src/main/assets/capacitor.config.json'])
     assert.ok(a.includes(generado), 'android/.gitignore debe ignorar ' + generado)

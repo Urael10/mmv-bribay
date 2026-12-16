@@ -8,3 +8,27 @@ dist
 .env.*
 !.env.example
 .wrangler/
+
+# Firma: la única clave versionada es la de depuración (a propósito).
+# Cualquier otra clave (release) queda fuera siempre, en cualquier
+# subcarpeta y con cualquier capitalización. La negación va última:
+# ninguna regla posterior debe volver a cubrir esa ruta ni un padre.
+*.[jJ][kK][sS]
+*.[kK][eE][yY][sS][tT][oO][rR][eE]
+*.[kK][eE][yY][sS][tT][oO][rR][eE].*
+*.[pP]12
+*.[pP][fF][xX]
+*.[bB][kK][sS]
+*.[kK][sS]
+*.[pP][eE][mM]
+*.[kK][eE][yY]
+*.[pP][kK]8
+*.[bB]64
+*.[bB][aA][sS][eE]64
+*.[jJ][kK][sS].*
+*.[pP]12.*
+*.[pP][fF][xX].*
+[kK][eE][yY].[pP][rR][oO][pP][eE][rR][tT][iI][eE][sS]
+[kK][eE][yY][sS][tT][oO][rR][eE].[pP][rR][oO][pP][eE][rR][tT][iI][eE][sS]
+[sS][iI][gG][nN][iI][nN][gG].[pP][rR][oO][pP][eE][rR][tT][iI][eE][sS]
+!android/app/debug.keystore
