@@ -394,6 +394,8 @@ test('PRIVACIDAD (código): quién importa los módulos de rutas es una lista ce
     'src/domain/movimiento.js ← ./rutas.js',
     'src/features/actividad/ActividadFisica.jsx ← ../../data/rutas',
     'src/features/actividad/ActividadFisica.jsx ← ../../domain/rutas',
+    'src/features/actividad/MotorGps.jsx ← ../../data/rutas',
+    'src/features/actividad/MotorGps.jsx ← ../../domain/rutas',
     'src/features/rutas/Rutas.jsx ← ../../data/rutas',
     'src/features/rutas/Rutas.jsx ← ../../domain/rutas',
     'src/ui/TrazoSvg.jsx ← ../domain/rutas'
