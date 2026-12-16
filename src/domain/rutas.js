@@ -262,6 +262,7 @@ export function rutaDesdeGuardado(texto) {
 // Las estadísticas salen del recorrido completo; el trazo guardado se recorta (privacidad) y se simplifica.
 export function armarRuta({
   fecha,
+  tipo = null, // tipo fijado por el botón (motor GPS); sin tipo se sugiere por velocidad
   distM = 0,
   seg = 0,
   segs = [],
@@ -278,7 +279,7 @@ export function armarRuta({
   return {
     fecha,
     inicio,
-    tipo: sug?.tipo ?? 'caminata',
+    tipo: tipo || sug?.tipo || 'caminata',
     distM: Math.round(distM),
     seg: Math.round(seg),
     ritmo: ritmoSegKm(distM, seg),
