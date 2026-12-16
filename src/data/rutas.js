@@ -4,6 +4,9 @@ import {filasDeGpx, sinRepetidas} from '../domain/gpx.js'
 
 export const guardarRuta = fila => db.rutas.add(fila)
 
+// Motor GPS: upsert con id = id de sesión (reintentar el fin no duplica la ruta).
+export const guardarRutaMotor = fila => db.rutas.put(fila)
+
 export const contarRutas = () => db.rutas.count()
 
 // Las más recientes primero. `limite` pagina el historial.
