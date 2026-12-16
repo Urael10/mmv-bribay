@@ -13,6 +13,7 @@ db.version(8).stores({rutinas: '++id,&clave'}) // 9: plantillas de entreno (estr
 db.version(9).stores({privado: 'mes'}) // 14: registro privado cifrado (un bloque por mes + fila _meta); solo agrega una tabla, no toca tus datos
 db.version(10).stores({actividades: '++id,fecha,tipo'}) // 19: actividad física diaria; conserva los datos existentes
 db.version(11).stores({rutas: '++id,fecha,tipo'}) // 26: rutas GPS (trazo compacto, solo en el dispositivo); solo agrega una tabla, no toca tus datos
+db.version(12).stores({sesionesGps: 'id,estado', puntosGps: '++id,sessionId,pointId'}) // motor GPS: sesión persistida (id de texto) y traza cruda por (sessionId, pointId); solo agrega tablas
 export const TABLAS = [
   'sesiones',
   'habitos',
@@ -28,7 +29,9 @@ export const TABLAS = [
   'rutinas',
   'privado',
   'actividades',
-  'rutas'
+  'rutas',
+  'sesionesGps',
+  'puntosGps'
 ]
 export const hoy = () =>
   new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10)
