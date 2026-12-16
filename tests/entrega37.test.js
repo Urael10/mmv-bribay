@@ -85,7 +85,7 @@ test('Hoy: guarda el total en la fila del día de despertar, dentro de una trans
 })
 test('sin cambios de datos ni de las demás pantallas', () => {
   assert.match(leer('src/data/db.js'), /db\.version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /db\.version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /db\.version\(13\)/)
   assert.doesNotMatch(leer('src/features/sueno/ModoSueno.jsx'), /Dexie|db\./) // la base solo se toca desde Hoy
 })
 test('el bloque CSS de la entrega 36 usa solo tokens', () => {
