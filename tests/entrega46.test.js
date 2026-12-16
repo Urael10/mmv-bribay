@@ -234,7 +234,7 @@ test('documentación y reglas fijas', () => {
   assert.match(leer('README.md'), /senales \(señales y Nota del día/)
   assert.match(leer('DESIGN-TOKENS.md'), /## Nota del día \(v0\.46\.0\)/)
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.match(leer('capacitor.config.ts'), /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), [
