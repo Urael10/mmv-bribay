@@ -54,7 +54,9 @@ export const ESQUEMA_BACKUP = {
   tests: {autoId: true},
   rutinas: {autoId: true, unica: 'clave'},
   actividades: {autoId: true},
-  rutas: {autoId: true}
+  rutas: {autoId: true},
+  sesionesGps: {pk: 'id'},
+  puntosGps: {autoId: true}
 }
 
 export function validarContenidoBackup(d, esquemaExtra = null) {
