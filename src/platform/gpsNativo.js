@@ -1,6 +1,6 @@
-// MMV · GPS nativo (paso 0): adaptador fino al plugin de ubicación en segundo plano del APK.
-// Solo src/platform conoce el plugin. La prueba del paso 0 verifica que el registro nativo
-// sigue grabando con la pantalla apagada en el teléfono real antes de rehacer el motor.
+// MMV · GPS nativo: adaptador fino al plugin de ubicación en segundo plano del APK.
+// Solo src/platform conoce el plugin. El registro nativo (locationLog) es la fuente de
+// verdad de los puntos; el callback en vivo es solo un aviso para refrescar.
 import {BackgroundGeolocation} from '@capgo/background-geolocation'
 import {esNativo} from './plataforma.js'
 
@@ -18,7 +18,27 @@ export const OPCIONES_GPS_NATIVO = {
   networkFallback: false
 }
 
+// «Service already started» no es un fallo: el servicio ya corre (doble inicio o
+// servicio adoptado tras recrearse la WebView). Se normaliza acá para que ningún
+// consumidor dependa del texto crudo del plugin.
+export function esYaIniciado(e) {
+  const texto = `${e?.code ?? ''} ${e?.message ?? e ?? ''}`.toLowerCase()
+  return /already[ _-]?(started|running)|service[ _-]?already|ya[ _-]?(iniciado|en marcha)/.test(texto)
+}
+
 export function crearGpsNativo(plugin = BackgroundGeolocation, nativo = esNativo) {
+  const leerPagina = async (afterId = 0, limit = 1000) => {
+    const lim = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 1000
+    const {entries} = await plugin.getLocationLog({afterId, limit: lim})
+    const entradas = Array.isArray(entries) ? entries : []
+    const ids = entradas.map(e => e?.id).filter(Number.isFinite)
+    return {
+      entradas,
+      afterId,
+      ultimoId: ids.length ? Math.max(...ids) : afterId,
+      hayMas: entradas.length >= lim
+    }
+  }
   return {
     disponible: () => {
       try {
@@ -27,26 +47,38 @@ export function crearGpsNativo(plugin = BackgroundGeolocation, nativo = esNativo
         return false
       }
     },
+    // Devuelve {ok:true, yaIniciado} sin exponer el error crudo de «ya iniciado».
+    // Cualquier otro error (permiso, GPS apagado) se relanza tal cual.
     // El callback es solo un aviso; los puntos se leen del registro nativo.
     async iniciar(alAvisar) {
-      await plugin.start({...OPCIONES_GPS_NATIVO}, (ubicacion, error) => {
-        if (error) alAvisar?.({error: String(error?.message || error)})
-        else alAvisar?.({ubicacion})
-      })
+      try {
+        await plugin.start({...OPCIONES_GPS_NATIVO}, (ubicacion, error) => {
+          if (error) alAvisar?.({error: String(error?.message || error)})
+          else alAvisar?.({ubicacion})
+        })
+        return {ok: true, yaIniciado: false}
+      } catch (e) {
+        if (esYaIniciado(e)) return {ok: true, yaIniciado: true}
+        throw e
+      }
     },
     async detener() {
       await plugin.stop()
     },
+    // Una página del registro desde afterId (exclusivo). `hayMas` indica que la
+    // página vino llena y puede quedar otra; el consumidor avanza por ultimoId.
+    leerPagina,
     // Lee todo el registro desde afterId, paginando (el límite por defecto es 1000 puntos).
     async leerRegistro(afterId = 0) {
       const entradas = []
       let desde = afterId
       for (;;) {
-        const {entries} = await plugin.getLocationLog({afterId: desde, limit: 1000})
-        if (!entries?.length) break
-        entradas.push(...entries)
-        desde = entries[entries.length - 1].id
-        if (entries.length < 1000) break
+        const pagina = await leerPagina(desde, 1000)
+        if (!pagina.entradas.length) break
+        entradas.push(...pagina.entradas)
+        if (pagina.ultimoId <= desde) break // defensivo: sin avance no se sigue
+        desde = pagina.ultimoId
+        if (!pagina.hayMas) break
       }
       return entradas
     },
