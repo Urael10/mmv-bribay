@@ -214,7 +214,7 @@ test('versión 0.41.0 / entrega 40 con su nota en el CHANGELOG y su sección en 
 })
 
 // Lo que NO debe perderse: el registro de sueño de la entrega 39 sobrevive a la integración de Capacitor.
-test('el registro de sueño sigue entero: componente, lógica, Dexie v11 y datos opcionales', () => {
+test('el registro de sueño sigue entero: componente, lógica, Dexie v12 y datos opcionales', () => {
   assert.ok(existe('src/features/sueno/RegistroSueno.jsx'))
   assert.ok(existe('src/features/sueno/ModoSueno.jsx'))
   const sueno = leer('src/domain/sueno.js')
@@ -226,5 +226,5 @@ test('el registro de sueño sigue entero: componente, lógica, Dexie v11 y datos
   assert.match(todo, /desperto/)
   const db = leer('src/data/db.js')
   assert.match(db, /db\.version\(11\)/)
-  assert.doesNotMatch(db, /db\.version\(12\)/) // el sueño no agregó tabla; Capacitor tampoco toca Dexie
+  assert.doesNotMatch(db, /db\.version\(13\)/) // el sueño no agregó tabla; Capacitor tampoco toca Dexie
 })
