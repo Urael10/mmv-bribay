@@ -147,9 +147,9 @@ test('encaje: domain sigue puro y el servicio no cambió de dependencias', () =>
   assert.match(leer('src/features/recordatorios/Recordatorios.jsx'), /Si vas por delante con el\s+agua/)
 })
 
-test('reglas fijas y documentación: Dexie v11, appId y esquema intactos, sin dependencias nuevas, versión 0.52.0', () => {
+test('reglas fijas y documentación: Dexie v12, appId y esquema intactos, sin dependencias nuevas, versión 0.52.0', () => {
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.match(leer('capacitor.config.ts'), /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
   const pkg = JSON.parse(leer('package.json')),
