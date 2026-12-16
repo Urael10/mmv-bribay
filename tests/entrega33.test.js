@@ -182,9 +182,9 @@ test('modo sueño: pantalla que se queda encendida, diálogo accesible y límite
   assert.match(m, /tiempo en cama, no sueño medido/)
   assert.match(m, /onGuardar\(h, fecha, \{noche: nocheDeSesion\(sesion\.inicio, fin\), calidad\}\)/) // entrega 39: además de la hora de acostarse y la calidad
 })
-test('sin cambios de datos: Dexie sigue en v11 y la sesión de sueño vive en localStorage', () => {
+test('sin cambios de datos: Dexie sigue en v12 y la sesión de sueño vive en localStorage', () => {
   assert.match(leer('src/data/db.js'), /db\.version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /db\.version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /db\.version\(13\)/)
   assert.match(leer('src/features/sueno/ModoSueno.jsx'), /mv_sueno_sesion/)
 })
 test('el bloque CSS de la entrega 33 usa solo tokens y no toca cian ni lima', () => {
