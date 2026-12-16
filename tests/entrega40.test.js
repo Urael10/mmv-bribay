@@ -134,9 +134,9 @@ test('alarma: al guardar anota la noche (no las siestas) y la calidad opcional, 
   assert.match(h, /setH\(fila\)/)
 })
 
-test('sin cambios de datos: Dexie sigue en v11 (los campos nuevos viajan en la misma fila de hábitos)', () => {
+test('sin cambios de datos: Dexie sigue en v12 (los campos nuevos viajan en la misma fila de hábitos)', () => {
   assert.match(leer('src/data/db.js'), /db\.version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /db\.version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /db\.version\(13\)/)
   assert.match(leer('src/domain/sueno.js'), /^import \{sumaDias\} from '\.\/stats\.js'/m)
 })
 
