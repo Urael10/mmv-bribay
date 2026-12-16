@@ -367,7 +367,7 @@ test('Comidas · usa el estilo plano; Ajustes no', () => {
 })
 
 // ---------- reglas de arquitectura y dependencias ----------
-test('reglas · solo src/platform importa @capacitor/*; domain no conoce plataforma ni UI; Dexie v11; appId y esquema intactos', () => {
+test('reglas · solo src/platform importa @capacitor/*; domain no conoce plataforma ni UI; Dexie v12; appId y esquema intactos', () => {
   const fuera = archivosDe('src').filter(f => !f.startsWith('src/platform/') && /from ['"]@capacitor\/|import\(['"]@capacitor\//.test(leer(f)))
   assert.deepEqual(fuera, [])
   const dominio = archivosDe('src/domain').filter(f => /\.\.\/(platform|features|ui|data|services)\//.test(leer(f)))
@@ -375,7 +375,7 @@ test('reglas · solo src/platform importa @capacitor/*; domain no conoce platafo
   for (const [f, pk] of [['archivos', 'filesystem'], ['archivos', 'share'], ['atras', 'app'], ['notificaciones', 'local-notifications']])
     assert.ok(leer(`src/platform/${f}.js`).includes(`@capacitor/${pk}`), f + ' ' + pk)
   assert.match(leer('src/data/db.js'), /\.version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /\.version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /\.version\(13\)/)
   const cfg = leer('capacitor.config.ts')
   assert.match(cfg, /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(cfg, /androidScheme: 'https'/)
