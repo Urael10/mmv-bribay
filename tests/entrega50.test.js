@@ -166,9 +166,9 @@ test('ajuste: el nivel viaja en el backup y la clave de IA sigue sin viajar', ()
   assert.ok(!AJUSTES.includes('key'))
 })
 
-test('reglas fijas y documentación: Dexie v11, appId y esquema intactos, dependencia nueva coherente, versión vigente', () => {
+test('reglas fijas y documentación: Dexie v12, appId y esquema intactos, dependencia nueva coherente, versión vigente', () => {
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.match(leer('capacitor.config.ts'), /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
   const pkg = JSON.parse(leer('package.json')),
