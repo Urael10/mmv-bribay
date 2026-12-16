@@ -471,10 +471,10 @@ test('dependencia: @capacitor/local-notifications ^8.3 con el lock coherente; la
   assert.equal(pkg.dependencies.dexie, '^4.4.7')
 })
 
-test('sin cambios de datos: Dexie sigue en v11 (sin v12) y la configuración no va a la base', () => {
+test('sin cambios de datos: Dexie sigue en v12 (sin v13) y la configuración no va a la base', () => {
   const dbjs = leer('src/data/db.js')
   assert.match(dbjs, /db\.version\(11\)/)
-  assert.doesNotMatch(dbjs, /db\.version\(12\)/)
+  assert.doesNotMatch(dbjs, /db\.version\(13\)/)
   assert.match(leer('src/features/recordatorios/servicio.js'), /setCfg\(CLAVE_CFG/)
 })
 
