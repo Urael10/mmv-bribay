@@ -106,7 +106,7 @@ test('caché: ida y vuelta, vigente / desactualizada / sin, y texto roto', () =>
     assert.equal(leerCache(malo), null, malo)
 })
 
-test('encaje: dominio puro, sin Dexie nueva, usa pedirIA solo desde el botón, la versión vigente la fija la última entrega', () => {
+test('encaje: dominio puro, sin Dexie nueva más allá de v12, usa pedirIA solo desde el botón, la versión vigente la fija la última entrega', () => {
   assert.doesNotMatch(leer('src/domain/iaDia.js'), /from '\.\.?\/(?!stats|preparacion|movimiento|alimentos|cuerpo|metaPasos)|react|db\.|localStorage|document|window/)
   assert.match(leer('src/data/iaDia.js'), /ia_dia/)
   const comp = leer('src/features/hoy/LecturaIA.jsx')
@@ -116,7 +116,7 @@ test('encaje: dominio puro, sin Dexie nueva, usa pedirIA solo desde el botón, l
   assert.doesNotMatch(comp, /useEffect/, 'no se pide en un efecto')
   assert.match(leer('src/features/hoy/NotaDelDia.jsx'), /<LecturaIA/)
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.doesNotMatch(leer('src/domain/informe.js'), /iaDia/)
   const pkg = JSON.parse(leer('package.json'))
   assert.ok(+pkg.entrega >= 48 && /^0\.\d+\.0$/.test(pkg.version)) // se relajó a propósito en la entrega 49: ya no fija la versión vigente
