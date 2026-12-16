@@ -811,7 +811,20 @@ export default function Comidas() {
   const cargarHist = () =>
     db.comidas.where('fecha').aboveOrEqual(sumaDias(hoy(), -90)).toArray().then(setHist)
   useEffect(() => {
-    sembrar().then(cargarBase)
+    sembrar()
+      .catch(err => {
+        console.warn('No se pudo sembrar alimentos iniciales:', err)
+        setMsg('No pude cargar los alimentos iniciales. Probá de nuevo.')
+      })
+      .then(() => cargarBase())
+      .catch(err => {
+        console.warn('No pude cargar tu base de alimentos:', err)
+        setMsg(prev =>
+          prev
+            ? `${prev} Tampoco pude cargar tu base de alimentos.`
+            : 'No pude cargar tu base de alimentos. Probá de nuevo.'
+        )
+      })
     cargarPlant()
     cargarHist()
   }, [])
@@ -1081,9 +1094,25 @@ export default function Comidas() {
     }
   }
   const restaurar = async () => {
-    const n = await sembrar(true)
-    await cargarBase()
-    setMsg(n ? `Se repusieron ${n} alimentos iniciales.` : 'No faltaba ningún alimento inicial.')
+    let texto
+    let falloSembrar = false
+    try {
+      const n = await sembrar(true)
+      texto = n
+        ? `Se repusieron ${n} alimentos iniciales.`
+        : 'No faltaba ningún alimento inicial.'
+    } catch {
+      falloSembrar = true
+      texto = 'No pude reponer los alimentos iniciales. Probá de nuevo.'
+    }
+    try {
+      await cargarBase()
+    } catch {
+      texto = falloSembrar
+        ? `${texto} Tampoco pude actualizar la lista.`
+        : `No pude actualizar la lista. ${texto}`
+    }
+    setMsg(texto)
   }
   const [filtro, setFiltro] = useState('todos')
   const uso = useMemo(() => usoDeAlimentos(hist), [hist])
