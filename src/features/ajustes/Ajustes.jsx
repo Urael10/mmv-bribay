@@ -472,6 +472,46 @@ function PruebaGpsPaso0() {
   )
 }
 
+// M5 · Instrumento: tema claro/oscuro funcional y metas juntas. La densidad no
+// existía en la app: no se inventa. Backup (aviso sin cifrar) y clave de IA quedan como están.
+function Instrumento() {
+  const [tema, setTema] = useState(cfg('tema') === 'claro' ? 'claro' : 'oscuro'),
+    [pasos, setPasos] = useState(cfg('metapasos', ''))
+  const aplicar = t => {
+    setTema(t)
+    setCfg('tema', t)
+    document.documentElement.classList.toggle('tema-claro', t === 'claro')
+  }
+  return (
+    <section>
+      <h3>Instrumento</h3>
+      <p>Tema</p>
+      <div className="row" role="group" aria-label="Tema">
+        {['oscuro', 'claro'].map(t => (
+          <button key={t} type="button" className="chip" aria-pressed={tema === t} onClick={() => aplicar(t)}>
+            {t === 'oscuro' ? 'Oscuro' : 'Claro'}
+          </button>
+        ))}
+      </div>
+      <p>Meta de pasos por día (vacío: 10.000)</p>
+      <input
+        type="number"
+        inputMode="numeric"
+        value={pasos}
+        placeholder="10000"
+        onChange={e => {
+          setPasos(e.target.value)
+          setCfg('metapasos', e.target.value)
+        }}
+      />
+      <small className="mu" style={{display: 'block', marginTop: 8}}>
+        Las metas de agua y calorías están abajo en «Ajustes». El backup sigue sin cifrar y tu clave de IA
+        no va en el archivo.
+      </small>
+    </section>
+  )
+}
+
 export default function Ajustes({onVersion, irA}) {
   const [k, setK] = useState(cfg('key')),
     [m, setM] = useState(cfg('modelo', 'gemini-3.8-flash')),
@@ -488,6 +528,7 @@ export default function Ajustes({onVersion, irA}) {
   return (
     <>
       <Version onVersion={onVersion} />
+      <Instrumento />
       <Respaldo />
       <Perfil />
       <Recordatorios />

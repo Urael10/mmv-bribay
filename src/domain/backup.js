@@ -16,7 +16,8 @@ export const AJUSTES = [
   'protkg',
   'metapasos',
   'alarmasueno',
-  'ruta_ocultar'
+  'ruta_ocultar',
+  'tema' // M5: tema claro/oscuro Instrumento
 ]
 
 export const diasDesde = (iso, ahora = Date.now()) => {

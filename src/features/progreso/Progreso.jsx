@@ -25,6 +25,8 @@ import {
   EPLEY_MAX
 } from '../../domain/stats'
 import Icono from '../../ui/Icono'
+import ProgresoInstrumento from './ProgresoInstrumento'
+import '../hoy/instrumento.css'
 
 const T = {
   movilidad: 'Movilidad',
@@ -447,6 +449,7 @@ export default function Progreso({subInicial}) {
     )
   return (
     <>
+      <ProgresoInstrumento />
       <TabsDeslizables
         etiqueta="Secciones de Progreso"
         items={PESTANAS}

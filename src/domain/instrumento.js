@@ -181,3 +181,54 @@ export function canalSueno(horas, metaH = 8) {
   const h = num(horas), meta = num(metaH) || 8
   return {horas: h, meta, mediasHechas: Math.min(Math.round(meta * 2), Math.floor(h * 2)), mediasMeta: Math.round(meta * 2)}
 }
+
+// Progreso y Ajustes (M5): comparación automática contra el promedio derivado
+// del mismo modelo. Ayer, semana y promedio salen de la misma serie; el
+// promedio excluye hoy (compararse consigo mismo no informa) y los días
+// previos a la vigencia no entran: el pasado no se recalcula.
+export function comparacionProgreso(dias = [], fecha) {
+  const s = serieInstrumento(dias, fecha)
+  const previos = dias
+    .map(d => diaInstrumento(d))
+    .filter(x => x.vigente && x.lectura !== null && x.fecha < fecha)
+  const promedio = previos.length
+    ? Math.round((previos.reduce((a, x) => a + x.lectura, 0) / previos.length) * 10) / 10
+    : null
+  const deltaPromedio =
+    s.hoy.lectura !== null && promedio !== null ? Math.round((s.hoy.lectura - promedio) * 10) / 10 : null
+  const texto =
+    s.hoy.lectura === null
+      ? 'Todavía no hay lectura de hoy para comparar.'
+      : promedio === null
+        ? 'Primer día del instrumento: mañana empieza la comparación contra tu promedio.'
+        : deltaPromedio > 0
+          ? `Vas ${String(deltaPromedio).replace('.', ',')} puntos arriba de tu promedio (${String(promedio).replace('.', ',')}).`
+          : deltaPromedio < 0
+            ? `Vas ${String(Math.abs(deltaPromedio)).replace('.', ',')} puntos abajo de tu promedio (${String(promedio).replace('.', ',')}).`
+            : `Estás justo en tu promedio (${String(promedio).replace('.', ',')}).`
+  return {...s, promedio, deltaPromedio, diasPromedio: previos.length, texto}
+}
+
+// Gráfico de peso: los rótulos van en HTML (nunca texto dentro del SVG, que se
+// recorta); acá solo se derivan los valores que la fila de rótulos muestra.
+export function rotulosPeso(medidas = []) {
+  const puntos = medidas
+    .filter(m => num(m?.peso) > 0 && m?.fecha)
+    .sort((a, b) => (a.fecha < b.fecha ? -1 : 1))
+    .slice(-40)
+    .map(m => ({fecha: m.fecha, peso: num(m.peso)}))
+  if (!puntos.length) return {puntos, min: null, max: null, ultimo: null, primero: null, delta: null}
+  const pesos = puntos.map(p => p.peso)
+  return {
+    puntos,
+    min: Math.min(...pesos),
+    max: Math.max(...pesos),
+    ultimo: puntos[puntos.length - 1],
+    primero: puntos[0],
+    delta: Math.round((puntos[puntos.length - 1].peso - puntos[0].peso) * 10) / 10
+  }
+}
+
+// Tema Instrumento: oscuro por defecto, claro opcional (clase en <html>).
+export const temaValido = t => (t === 'claro' ? 'claro' : 'oscuro')
+export const claseTema = t => (temaValido(t) === 'claro' ? 'tema-claro' : '')
