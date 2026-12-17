@@ -127,6 +127,14 @@
   --fs-28: 28px;
   --fs-40: 40px;
   --fs-56: 56px;
+
+  /* Maqueta Instrumento aprobada (Hoy/Actividad/nav): valores exactos */
+  --mq-card: #151617; --mq-card2: #1f2122; --mq-line: #2e3032;
+  --mq-ink: #f2f3ef; --mq-muted: #b6bab0; --mq-faint: #9aa093;
+  --mq-lime: #c8f04e; --mq-onlime: #141a05;
+  --mq-segon: #e8eae2; --mq-segoff: #33363a;
+  --mq-navbg: rgba(13, 14, 15, 0.96);
+  --mq-bg: #0e0f10;
 }
 
 /* Tema claro Instrumento: lima eléctrica oscurecida hasta AA sobre claro */
@@ -167,6 +175,12 @@
   --sombra-glow-ac: 0 0 18px rgba(63, 115, 0, 0.32);
   --sombra-glow-pr: 0 0 18px rgba(63, 115, 0, 0.32);
   --sombra-1: 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 18px rgba(0, 0, 0, 0.1);
+  --mq-card: #ffffff; --mq-card2: #eceee6; --mq-line: #c4c8bb;
+  --mq-ink: #101210; --mq-muted: #3c423a; --mq-faint: #4c534a;
+  --mq-lime: #3d6206; --mq-onlime: #ffffff;
+  --mq-segon: #101210; --mq-segoff: #d3d7ca;
+  --mq-navbg: rgba(255, 255, 255, 0.97);
+  --mq-bg: #f6f6f0;
 }
 
 /* Variantes para el selector en vivo de la maqueta */

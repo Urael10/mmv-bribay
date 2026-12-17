@@ -18,7 +18,7 @@ test('Hoy sin teselas: el panel es el primer bloque y Peso es un botón del pane
   const h = leer('src/features/hoy/Hoy.jsx')
   assert.doesNotMatch(h, /className="teselas"|Tesela|FilaAlimentacion/)
   assert.ok(h.indexOf('<PanelInstrumento') < h.indexOf('<Preparacion'))
-  assert.match(leer('src/features/hoy/PanelInstrumento.jsx'), /className="mu inst-peso" onClick=\{onActividad\}/)
+  assert.match(leer('src/features/hoy/PanelInstrumento.jsx'), /className="inst-peso" onClick=\{onActividad\}/)
   assert.ok(!css.includes('propuesta A: lista'))
 })
 test('el color por métrica de la v0.44.0 se mantiene en tokens (Hoy ya no usa las clases de tesela)', () => {

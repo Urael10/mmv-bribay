@@ -1,4 +1,5 @@
 import {useState, useEffect} from 'react'
+import {liveQuery} from 'dexie'
 import {db, hoy, cfg} from '../../data/db'
 import {diaInstrumento, siguientePaso, META_LECTURA} from '../../domain/instrumento'
 import {totales} from '../../domain/alimentos'
@@ -8,6 +9,7 @@ import {parsearMeta, promedioPasos, metaEfectiva, PROMEDIO_DIAS} from '../../dom
 import {sumaDias} from '../../domain/stats'
 import useMeta from './useMeta'
 import CanalSegmentado from '../../ui/CanalSegmentado'
+import Icono from '../../ui/Icono'
 import './instrumento.css'
 
 // M1 · Panel Instrumento de Hoy. Consume el modelo derivado M0b (una sola fuente).
@@ -16,17 +18,32 @@ import './instrumento.css'
 // Pase premium: es el primer bloque de Hoy y sus filas son botones con las acciones
 // que tenían las viejas teselas (Comida, Agua, Sueño, Actividad, Entreno y Peso).
 const FILAS = [
-  ['actividad', 'Actividad', c => `${c.valor.toLocaleString('es-AR')} pasos`, c => [Math.min(10, Math.floor(c.valor / 1000)), 10]],
-  ['comida', 'Comida', c => `${c.valor.toLocaleString('es-AR')} kcal`, c => [Math.round(c.puntos / 10), 10]],
-  ['agua', 'Agua', c => `${c.vasos}/${c.vasosMeta} vasos`, c => [c.vasos, c.vasosMeta]],
-  ['sueno', 'Sueño', c => (c.valor ? duracionCorta(c.valor) : 'sin registrar'), c => [Math.round(c.valor * 2), Math.round(c.meta * 2)]],
-  ['entreno', 'Entreno', c => `${c.valor}/${c.meta} series`, c => [c.valor, c.meta]]
+  ['actividad', 'Actividad', 'caminata', c => `${c.valor.toLocaleString('es-AR')} pasos · meta ${(c.meta || 10000).toLocaleString('es-AR')}`, c => [Math.min(Math.max(1, Math.round((c.meta || 10000) / 1000)), Math.floor(c.valor / 1000)), Math.max(1, Math.round((c.meta || 10000) / 1000))], 'Cada segmento es mil pasos'],
+  ['comida', 'Comida', 'cubiertos', c => `${c.valor.toLocaleString('es-AR')} kcal · meta ${c.meta.toLocaleString('es-AR')}`, c => [Math.round(c.puntos / 10), 10], 'Cada segmento son 10 puntos'],
+  ['agua', 'Agua', 'gota', c => `${c.vasos}/${c.vasosMeta} vasos`, c => [c.vasos, c.vasosMeta], 'Cada segmento es un vaso de 250 ml'],
+  ['sueno', 'Sueño', 'luna', c => (c.valor ? `${duracionCorta(c.valor)} · meta ${c.meta} h` : `sin registrar · meta ${c.meta} h`), c => [Math.round(c.valor * 2), Math.round(c.meta * 2)], 'Cada segmento es media hora'],
+  ['entreno', 'Entreno', 'entreno', c => `${c.valor}/${c.meta} series`, c => (c.meta > 0 ? [c.valor, c.meta] : [0, 10]), 'Cada segmento es una serie']
 ]
 
 export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAbierta, onSueno, onEntreno, onCheckin, enCurso, checkinHecho, sinDato: sinDatoHoy, refresco}) {
   const [dia, setDia] = useState(null),
     [error, setError] = useState(''), [sinDato, setSinDato] = useState(false),
-    [metaPasos, setMetaPasos] = useState(null) // meta efectiva (configurada o promedio) solo para el festejo
+    [metaPasos, setMetaPasos] = useState(null), // meta efectiva (configurada o promedio) solo para el festejo
+    [pesoInfo, setPesoInfo] = useState(null), [deltaAyer, setDeltaAyer] = useState(null),
+    [grabando, setGrabando] = useState(null), // tipo de la sesión GPS abierta (solo lectura)
+    [, setTick] = useState(0)
+  useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 60000); return () => clearInterval(t) }, [])
+  // Grabación en curso reactiva (misma lectura que AvisoGrabacion): al terminar
+  // o descartar, los accesos vuelven solos a Caminata/Bicicleta. Antes se leía
+  // el checkpoint de localStorage al renderizar y quedaba «Volver a…» pegado.
+  useEffect(() => {
+    const sub = liveQuery(() =>
+      db.sesionesGps
+        ? db.sesionesGps.where('estado').anyOf(['activa', 'pausada']).first().then(s => s?.tipo || null)
+        : Promise.resolve(null)
+    ).subscribe({next: setGrabando, error: () => setGrabando(null)})
+    return () => sub.unsubscribe()
+  }, [])
   useEffect(() => {
     let vigente = true
     const f = hoy()
@@ -40,9 +57,13 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
       db.actividades.where('fecha').equals(f).toArray(),
       db.sesiones.where('fecha').equals(f).toArray(),
       db.medidas.toArray(),
-      db.habitos.where('fecha').aboveOrEqual(sumaDias(f, -PROMEDIO_DIAS)).toArray()
+      db.habitos.where('fecha').aboveOrEqual(sumaDias(f, -PROMEDIO_DIAS)).toArray(),
+      db.habitos.get(sumaDias(f, -1)),
+      db.comidas.where('fecha').equals(sumaDias(f, -1)).toArray(),
+      db.actividades.where('fecha').equals(sumaDias(f, -1)).toArray(),
+      db.sesiones.where('fecha').equals(sumaDias(f, -1)).toArray()
       ])
-      .then(([h, comidas, actividades, sesiones, medidas, habitos]) => {
+      .then(([h, comidas, actividades, sesiones, medidas, habitos, hAyer, comidasAyer, actividadesAyer, sesionesAyer]) => {
         clearTimeout(tarde)
         if (!vigente) return
         setSinDato(false)
@@ -58,6 +79,28 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
         setMetaPasos(
           metaEfectiva({meta: parsearMeta(cfg('metapasos', '')).meta, promedio: promedioPasos(habitos, f)}).valor
         )
+        const ultMed = ultima(medidas)
+        setPesoInfo({hoy: ultMed?.fecha === f ? ultMed.peso : null, ultimo: ultMed?.peso ?? null})
+        const metasDia = {
+          pasos: parsearMeta(cfg('metapasos', '')).meta || 10000,
+          kcal: +cfg('metakcal', 2200) || 2200,
+          aguaMl: +cfg('meta', 2500) || 2500,
+          suenoH: OBJETIVO_SUENO_H
+        }
+        const seriesDe = ss => ss.reduce((x, y) => x + (y.series?.length || 0), 0) ||
+          ss.reduce((x, y) => x + (y.bloques || []).reduce((b, bl) => b + (bl.ejercicios?.length || 0), 0), 0)
+        const ayer = diaInstrumento({
+          fecha: sumaDias(f, -1), pasos: hAyer?.pasos,
+          kmBici: actividadesAyer.filter(a => a.tipo === 'bicicleta').reduce((x, a) => x + (+a.km || 0), 0),
+          kcal: totales(comidasAyer.flatMap(c => c.items || [])).kcal,
+          proteina: totales(comidasAyer.flatMap(c => c.items || [])).p,
+          aguaMl: hAyer?.agua, suenoH: hAyer?.sueno,
+          seriesHechas: seriesDe(sesionesAyer), seriesTotales: seriesDe(sesionesAyer),
+          descanso: !!hAyer?.descansoEntreno, comidas: comidasAyer, metas: metasDia
+        })
+        const hayAyer = !!(hAyer?.pasos || hAyer?.agua || hAyer?.sueno || hAyer?.descansoEntreno ||
+          comidasAyer.length || actividadesAyer.length || sesionesAyer.length)
+        setDeltaAyer(hayAyer ? ayer.lectura : null)
         setDia(
           diaInstrumento({
             fecha: f,
@@ -75,12 +118,7 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
             hora: new Date().getHours() + new Date().getMinutes() / 60,
             pesoKg: ultima(medidas)?.peso,
             comidas,
-            metas: {
-              pasos: parsearMeta(cfg('metapasos', '')).meta || 10000,
-              kcal: +cfg('metakcal', 2200) || 2200,
-              aguaMl: +cfg('meta', 2500) || 2500,
-              suenoH: OBJETIVO_SUENO_H
-            }
+            metas: metasDia
           })
         )
       })
@@ -113,63 +151,118 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
   // Vacío = ningún canal con valor (mismo predicado que pintan los canales).
   const sinDatos = Object.values(dia.canales || {}).filter(Boolean).every(c => !c.valor)
   const acciones = {actividad: onActividad, comida: onComidas, agua: onAgua, sueno: onSueno, entreno: onEntreno}
+  const ahora = new Date()
+  const reloj = ahora.toLocaleDateString('es-AR', {weekday: 'short', day: 'numeric', month: 'short'}) +
+    ' · ' + ahora.toLocaleTimeString('es-AR', {hour: '2-digit', minute: '2-digit', hour12: false})
+  const sobreMeta = dia.lectura === null ? null : dia.lectura - META_LECTURA
+  const tituloPaso = paso.texto.replace(/^Siguiente paso: /, '').replace(/\.$/, '')
+    .replace(/^./, c => c.toUpperCase())
+  const botonPaso = {actividad: 'Ir a Actividad', comida: 'Registrar comida', agua: 'Sumar agua', sueno: 'Registrar sueño', entreno: 'Ir al entreno'}[paso.canal] || 'Ir ahora'
+  const delta = dia.lectura !== null && deltaAyer !== null ? dia.lectura - deltaAyer : null
+  const reservando = !sinDato && !sinDatoHoy && (dia.checkinHecho === undefined || dia.enCurso === undefined)
   return (
+    <>
     <section className="inst" aria-label="Instrumento de hoy">
       <div className="inst-cab">
-        <span className="eti">Lectura del día</span>
-        <b className="mono inst-lectura">
-          {dia.lectura ?? '—'}
-          <small>/100 · meta {META_LECTURA}</small>
-        </b>
+        <span className="inst-lbl">Lectura del día</span>
+        <span className="inst-reloj mono">{reloj}</span>
       </div>
-      {!sinDato && !sinDatoHoy && (dia.checkinHecho === undefined || dia.enCurso === undefined) ? (
-        <p className="inst-paso inst-paso-reserva" aria-hidden="true" />
-      ) : paso.canal === 'checkin' && onCheckin ? (
-        <button type="button" className="inst-paso inst-paso-btn" onClick={onCheckin}>
-          {paso.texto}
-        </button>
-      ) : (
-        <p className="inst-paso">{paso.texto}</p>
+      <div className="inst-big">
+        <span className="inst-lectura mono">{dia.lectura ?? '—'}</span>
+        <span className="inst-de mono">/100</span>
+        <span className="inst-meta">Meta del día<b className="mono">{META_LECTURA}</b></span>
+      </div>
+      <CanalSegmentado total={20} hechos={Math.round((dia.lectura || 0) / 5)}
+        etiqueta={`Lectura ${dia.lectura ?? 0} de 100; cada segmento vale 5 puntos`} />
+      <div className="inst-meta-row">
+        <span>{sinDatos ? 'Sin datos de hoy' : 'Promedio de tus canales'}</span>
+        <span>{sobreMeta === null ? '' : sobreMeta >= 0 ? `${sobreMeta} puntos sobre la meta` : `${-sobreMeta} puntos bajo la meta`}</span>
+      </div>
+      {delta !== null && (
+        <div className="inst-delta">{delta >= 0 ? '▲' : '▼'} {Math.abs(delta)} puntos {delta >= 0 ? 'arriba' : 'abajo'} de ayer</div>
       )}
-      {sinDatos && <p className="mu inst-vacio">Sin datos de hoy</p>}
+      <div className="inst-meta-row">
+        <span>Cada segmento = 5 puntos</span>
+        <span>El peso no puntúa</span>
+      </div>
+    </section>
+    <section className="inst-paso-card" aria-label="Siguiente paso">
+      <div className="inst-paso-k">Siguiente paso</div>
+      {reservando ? (
+        <p className="inst-paso inst-paso-reserva" aria-hidden="true" />
+      ) : (
+        <p className="inst-paso-t">{tituloPaso}</p>
+      )}
+      {!reservando && paso.canal === 'checkin' && onCheckin && (
+        <button type="button" className="inst-paso-btn" onClick={onCheckin}>Hacer el check-in</button>
+      )}
+      {!reservando && paso.canal && paso.canal !== 'checkin' && acciones[paso.canal] && (
+        <button type="button" className="inst-paso-btn" onClick={acciones[paso.canal]}>{botonPaso}</button>
+      )}
+    </section>
+    <div className="inst-quickwrap">
+      <div className="inst-quicklbl">Salir ahora · primero ves la pantalla, graba solo «Empezar»</div>
       <div className="inst-accesos">
-        <button type="button" className="inst-acceso sec" onClick={onActividad}>
-          Caminata
+        <button type="button" className={'inst-acceso main' + (grabando === 'caminata' ? ' rec' : '')} onClick={onActividad}>
+          <Icono n="caminata" tam={26} /> {grabando === 'caminata' ? 'Volver a la caminata' : 'Caminata'}
         </button>
-        <button type="button" className="inst-acceso sec" onClick={onActividad}>
-          Bicicleta
+        <button type="button" className={'inst-acceso sec' + (grabando === 'bicicleta' ? ' rec' : '')} onClick={onActividad}>
+          <Icono n="bicicleta" tam={26} /> {grabando === 'bicicleta' ? 'Volver a la bicicleta' : 'Bicicleta'}
         </button>
       </div>
-      <div className="inst-filas">
-        {FILAS.map(([k, nombre, valor, segmentos]) => {
-          const c = dia.canales?.[k]
-          if (!c)
-            return (
-              <button type="button" className="inst-fila" key={k} onClick={acciones[k]} aria-label={`${nombre}: descanso`}>
-                <span>{nombre}</span>
-                <span className="mu" style={{gridColumn: '2 / -1', textAlign: 'right'}}>descanso</span>
-              </button>
-            )
-          const [hechos, total] = segmentos(c)
+    </div>
+    <div className="inst-filas" aria-label="Tus canales de hoy">
+      {FILAS.map(([k, nombre, icono, valor, segmentos, nota]) => {
+        const c = dia.canales?.[k]
+        if (!c)
           return (
-            <button
-              type="button"
-              className={'inst-fila' + (k === 'actividad' && popPasos ? ' pop' : '')}
-              key={k}
-              onClick={acciones[k]}
-              aria-label={`${nombre}: ${valor(c)}`}
-              {...(k === 'agua' ? {'aria-expanded': !!aguaAbierta, 'aria-controls': 'hoy-agua'} : {})}
-            >
-              <span>{nombre}</span>
-              <CanalSegmentado total={total} hechos={hechos} etiqueta={`${nombre}: ${valor(c)}`} />
-              <b className="mono">{valor(c)}</b>
+            <button type="button" className="inst-fila" key={k} onClick={acciones[k]} aria-label={`${nombre}: descanso`}>
+              <span className="inst-fila-top">
+                <span className="inst-chip"><Icono n={icono} tam={20} /></span>
+                <span className="inst-fila-txt"><span className="inst-fila-n">{nombre}</span>
+                <span className="inst-fila-real">descanso</span></span>
+                <Icono n="chevron-der" tam={18} className="inst-chev" />
+              </span>
             </button>
           )
-        })}
-      </div>
-      <button type="button" className="mu inst-peso" onClick={onActividad} aria-label="Peso: abrir Actividad y cuerpo">
-        {dia.pesoKg ? `Peso ${String(dia.pesoKg).replace('.', ',')} kg · dato, no puntúa` : 'Peso sin registrar · tocá para cargarlo'}
-      </button>
-    </section>
+        const [hechos, total] = segmentos(c)
+        return (
+          <button
+            type="button"
+            className={'inst-fila' + (k === 'actividad' && popPasos ? ' pop' : '')}
+            key={k}
+            onClick={acciones[k]}
+            aria-label={`${nombre}: ${valor(c)}, ${c.puntos} puntos`}
+            {...(k === 'agua' ? {'aria-expanded': !!aguaAbierta, ...(aguaAbierta ? {'aria-controls': 'hoy-agua'} : {})} : {})}
+          >
+            <span className="inst-fila-top">
+              <span className="inst-chip"><Icono n={icono} tam={20} /></span>
+              <span className="inst-fila-txt">
+                <span className="inst-fila-n">{nombre}</span>
+                <span className="inst-fila-real">{valor(c)}</span>
+              </span>
+              <span className="inst-fila-score mono">{c.puntos}</span>
+              <Icono n="chevron-der" tam={18} className="inst-chev" />
+            </span>
+            {total > 0 && <CanalSegmentado total={total} hechos={hechos} decorativo />}
+            <span className="inst-fila-nota">{nota}</span>
+          </button>
+        )
+      })}
+    </div>
+    <button type="button" className="inst-peso" onClick={onActividad}
+      aria-label={pesoInfo?.hoy
+        ? `Peso de hoy: ${String(pesoInfo.hoy).replace('.', ',')} kg. Editar en Actividad y cuerpo`
+        : `Peso de hoy: sin registrar${pesoInfo?.ultimo ? `. Último registro: ${String(pesoInfo.ultimo).replace('.', ',')} kg` : ''}. Registrar en Actividad y cuerpo`}>
+      <span className="inst-peso-top">
+        <span className="inst-chip"><Icono n="balanza" tam={20} /></span>
+        <span className="inst-peso-txt">{pesoInfo?.hoy ? `Peso de hoy: ${String(pesoInfo.hoy).replace('.', ',')} kg` : 'Peso de hoy: sin registrar'}</span>
+        <span className="inst-peso-ir">{pesoInfo?.hoy ? 'Editar' : 'Registrar'} <Icono n="chevron-der" tam={16} /></span>
+      </span>
+      <span className="inst-peso-sub">{pesoInfo?.hoy
+        ? 'Registrado hoy. No entra en la lectura del día.'
+        : `${pesoInfo?.ultimo ? `Último registro: ${String(pesoInfo.ultimo).replace('.', ',')} kg. ` : ''}No entra en la lectura del día.`}</span>
+    </button>
+    </>
   )
 }

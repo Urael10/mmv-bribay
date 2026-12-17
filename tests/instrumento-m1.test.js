@@ -20,10 +20,12 @@ test('M1: sin cena registrada, el siguiente paso la nombra', () => {
 
 test('M1: ninguna ruta del panel inicia grabación; los accesos solo navegan', () => {
   const panel = leer('src/features/hoy/PanelInstrumento.jsx')
-  assert.doesNotMatch(panel, /motor|iniciar|sesionesGps|watchPosition/)
+  // solo lectura reactiva del estado GPS; nada inicia ni reinicia grabación
+  assert.doesNotMatch(panel, /motor|iniciar|watchPosition|mv_gps_checkpoint/)
+  assert.match(panel, /liveQuery\(\(\) =>[\s\S]*sesionesGps\.where\('estado'\)\.anyOf\(\['activa', 'pausada'\]\)/)
   assert.match(panel, /onClick=\{onActividad\}/)
   const hoy = leer('src/features/hoy/Hoy.jsx')
-  assert.match(hoy, /<PanelInstrumento\s+onActividad=\{\(\) => setMasAb\(true\)\}/)
+  assert.match(hoy, /<PanelInstrumento\s+onActividad=\{\(\) => \{ setMasAb\(true\); setPedir/)
   // pase premium: panel primero, sin teselas, y cada fila con la acción de su tesela
   assert.ok(hoy.indexOf('<PanelInstrumento') < hoy.indexOf('<Preparacion'))
   assert.doesNotMatch(hoy, /className="teselas"|Tesela/)

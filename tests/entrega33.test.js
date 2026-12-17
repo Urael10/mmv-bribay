@@ -162,7 +162,7 @@ test('la lógica de conteo y de rutas no se tocó: ActividadFisica sigue llamand
 })
 test('Hoy: la fila Actividad del panel abre «Actividad y cuerpo»; plegable «Dormir con alarma» y guardado sobre la fila de la base', () => {
   const h = leer('src/features/hoy/Hoy.jsx')
-  assert.match(h, /<PanelInstrumento\s+onActividad=\{\(\) => setMasAb\(true\)\}/)
+  assert.match(h, /<PanelInstrumento\s+onActividad=\{\(\) => \{ setMasAb\(true\); setPedir/)
   assert.match(leer('src/features/hoy/PanelInstrumento.jsx'), /useMeta\('pasos'/) // el festejo de pasos vive en el panel
   assert.match(h, /id="hoy-sueno"/)
   assert.match(h, /<ModoSueno previoDe=\{leerSueno\} onGuardar=\{guardarSueno\} \/>/) // entrega 36: suma del día

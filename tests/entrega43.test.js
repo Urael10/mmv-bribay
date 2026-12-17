@@ -80,8 +80,8 @@ test('check-in · cada escala tiene palabras cortas para los extremos y conserva
 test('Peso · botón del panel Instrumento que abre «Actividad y cuerpo» (sin tesela ni anillo fijo)', () => {
   assert.doesNotMatch(leer('src/features/hoy/Hoy.jsx'), /anillo-fijo|TeselaPeso/)
   const panel = leer('src/features/hoy/PanelInstrumento.jsx')
-  assert.match(panel, /className="mu inst-peso" onClick=\{onActividad\}/)
-  assert.match(panel, /Peso sin registrar/) // sin peso también hay acceso a cargarlo
+  assert.match(panel, /className="inst-peso" onClick=\{onActividad\}/)
+  assert.match(panel, /Peso de hoy: sin registrar/) // sin peso también hay acceso a cargarlo
   const css = leer('src/styles.css')
   assert.match(css, /\.anillo-pista,\s*\.anillo-arco \{[^}]*stroke-width: 3\.6;/s) // 3,6 de 36 sobre 44 px = 4,4 px
 })

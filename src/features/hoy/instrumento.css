@@ -70,5 +70,5 @@
 }
 .hoy-slot .hoy-continuar-btn, .hoy-slot .hoy-foto { flex: 1; min-height: 60px; }
 .hoy-nota { grid-column: 1 / -1; }
-#hoy-checkin, #hoy-agua, #hoy-sueno, #hoy-sueno-reg { scroll-margin-top: 16px; }
+#hoy-checkin, #hoy-agua, #hoy-sueno, #hoy-sueno-reg, #hoy-mas { scroll-margin-top: 16px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

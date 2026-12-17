@@ -74,6 +74,10 @@ export default function MotorGps() {
       setRecuperada(r)
       setPuntos(await motor.puntosDe(r.sesion.id))
     } else {
+      // Sin sesión abierta el checkpoint es resto de una salida terminada o
+      // descartada: se limpia para que no bloquee la actualización ni deje
+      // «Volver a…» pegado. Si la lectura falló (ok:false) no se toca.
+      if (r.ok !== false) { try { localStorage.removeItem('mv_gps_checkpoint') } catch {} }
       setSesion(null)
       setRecuperada(null)
       setPuntos([])

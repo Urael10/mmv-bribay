@@ -93,7 +93,10 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
     const el = document.getElementById(pedir.id)
     if (!el) return
     const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    el.scrollIntoView({block: 'center', behavior: quieto ? 'auto' : 'smooth'})
+    // Bloques grandes (Actividad ~1000px, check-in): al inicio, centrarlos
+    // esconde el encabezado y el GPS. Los chicos siguen centrados.
+    const grande = pedir.id === 'hoy-mas' || pedir.id === 'hoy-checkin'
+    el.scrollIntoView({block: grande ? 'start' : 'center', behavior: quieto ? 'auto' : 'smooth'})
     ;(el.matches('[tabindex]') ? el : el.querySelector('button'))?.focus({preventScroll: true})
   }, [pedir])
   // Entrega 42 · tocar un aviso del teléfono abre acá lo que corresponde: el check-in, el agua o «Dormir con alarma».
@@ -167,7 +170,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
     <div className="bento hoy">
       {/* Primer bloque de Hoy: el panel Instrumento manda; sus filas hacen lo que hacían las teselas */}
       <PanelInstrumento
-        onActividad={() => setMasAb(true)}
+        onActividad={() => { setMasAb(true); setPedir(p => ({id: 'hoy-mas', n: p.n + 1})) }}
         onComidas={onComidas}
         onAgua={() => {
           setAguaAb(true)
@@ -184,6 +187,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
       />
       {/* A′ v2: slot de entreno único con altura reservada (Continuar o Foto);
           Preparación no salta cuando Dexie resuelve la sesión. Avisos debajo. */}
+      <div className="hoy-filas">
       <div className="hoy-slot">
         {cta.grande && (
           <button className="cta hoy-continuar-btn" onClick={onEmpezar}>
@@ -338,6 +342,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
         <ActividadFisica onVerRutas={onRutas} />
         <TarjetaCuerpo />
       </Pleg>
+      </div>
     </div>
   )
 }

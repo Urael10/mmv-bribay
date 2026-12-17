@@ -163,3 +163,316 @@ details.avanzado {
 .inst-acceso.sec, .gps-grande.sec { background: var(--sf-2); color: var(--tx); border: 1px solid var(--bd-sutil); box-shadow: none; }
 .ei-descanso[aria-pressed='true'] { background: var(--ac-soft); color: var(--tx); border-color: var(--ac); }
 .puesto { background: var(--ac-soft) !important; color: var(--tx) !important; border-color: var(--ac) !important; }
+
+/* Igual a la maqueta Instrumento (2026-12-17): Hoy y Actividad con los valores
+   exactos de la maqueta aprobada (fondo plano, radio 10/8, lima var(--mq-lime) solo
+   acción, segmentos blancos, sin glow ni sombras). Alcance: .hoy y la nav.
+   El resto de pantallas conserva la capa premium anterior. */
+.hoy {
+  gap: 0;
+}
+.plano .bento.hoy > * { grid-column: 1 / -1; }
+
+/* Panel de lectura: 88px, 20 segmentos, meta a la derecha */
+.plano .hoy section.inst, .hoy section.inst {
+  background: var(--mq-card); border: 1px solid var(--mq-line); border-radius: 10px;
+  box-shadow: none; padding: 18px 16px 16px; margin: 0; gap: 0; color: var(--mq-ink);
+}
+.hoy .inst-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hoy .inst-lbl { font-size: 15px; font-weight: 700; }
+.hoy .inst-reloj { margin-left: auto; font-size: 13px; color: var(--mq-faint); }
+.hoy .inst-big { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+.hoy .inst-lectura { font-size: 88px; font-weight: 600; line-height: 1; letter-spacing: -0.05em; }
+.hoy .inst-de { font-size: 17px; color: var(--mq-faint); }
+.hoy .inst-meta { margin-left: auto; text-align: right; font-size: 13px; color: var(--mq-muted); line-height: 1.7; }
+.hoy .inst-meta b { display: block; font-size: 22px; color: var(--mq-ink); font-weight: 600; }
+.hoy .inst .canal { margin-top: 16px; }
+.hoy .inst .canal i { height: 14px; }
+.hoy .inst-meta-row {
+  display: flex; justify-content: space-between; gap: 12px; font-size: 13px;
+  color: var(--mq-muted); font-weight: 500; margin-top: 10px; line-height: 1.5;
+}
+/* Segmentos de la maqueta: hecho blanco, vacío gris, sin tick de meta
+   (el contorno lima se leía como un cero suelto y en Sueño caía en el texto;
+   la meta se lee en el valor real de cada fila). */
+.hoy .canal { display: flex; gap: 3px; }
+.hoy .canal i { flex: 1; height: 12px; border-radius: 2px; background: var(--mq-segoff); outline: none; }
+.hoy .canal i.on { background: var(--mq-segon); box-shadow: none; }
+.hoy .inst .canal i:last-child { outline: none; }
+
+/* Siguiente paso: tarjeta propia con botón lima 56px */
+.hoy .inst-paso-card {
+  border: 1px solid var(--mq-line); border-radius: 10px; background: var(--mq-card);
+  padding: 16px; margin-top: 12px; color: var(--mq-ink);
+}
+.hoy .inst-paso-k { font-size: 13px; font-weight: 700; color: var(--mq-muted); }
+.hoy .inst-paso-t { font-size: 20px; font-weight: 800; margin: 6px 0 0; line-height: 1.3; }
+.hoy .inst-paso-reserva { min-height: 96px; margin: 6px 0 0; }
+.hoy .inst-paso-btn {
+  margin-top: 14px; width: 100%; min-height: 56px; border-radius: 8px; padding: 14px 20px;
+  background: var(--mq-lime); color: var(--mq-onlime); border: 1px solid var(--mq-lime);
+  box-shadow: none; font-size: 16px; font-weight: 700; text-align: center;
+}
+
+/* Accesos: Caminata lima 64px, Bicicleta tarjeta con borde */
+.hoy .inst-quickwrap { margin-top: 12px; }
+.hoy .inst-quicklbl { font-size: 13px; font-weight: 700; color: var(--mq-muted); margin-bottom: 8px; }
+.hoy .inst-accesos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hoy .inst-acceso {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 64px; border-radius: 10px; font-size: 17px; font-weight: 800; padding: 12px;
+  background: var(--mq-card); border: 1px solid var(--mq-line); color: var(--mq-ink); box-shadow: none;
+}
+.hoy .inst-acceso.main { background: var(--mq-lime); color: var(--mq-onlime); border-color: var(--mq-lime); }
+.hoy .inst-acceso.sec { background: var(--mq-card); color: var(--mq-ink); border: 1px solid var(--mq-line); }
+
+/* Canales: caja única de filas con línea separadora */
+.hoy .inst-filas {
+  margin-top: 12px; border: 1px solid var(--mq-line); border-radius: 10px;
+  overflow: hidden; background: var(--mq-card); display: block; gap: 0;
+}
+.hoy .inst-fila {
+  display: block; width: 100%; text-align: left; padding: 14px 16px; min-height: 76px;
+  border: 0; border-bottom: 1px solid var(--mq-line); border-radius: 0;
+  background: transparent; color: var(--mq-ink); font: inherit; cursor: pointer;
+}
+.hoy .inst-fila:last-child { border-bottom: 0; }
+.hoy .inst-fila:hover, .hoy .inst-fila:active { background: var(--mq-card2); }
+.hoy .inst-fila-top { display: flex; align-items: center; gap: 12px; }
+.hoy .inst-fila-txt { display: block; flex: 1; min-width: 0; }
+.hoy .inst-fila-n { display: block; font-weight: 700; font-size: 16px; }
+.hoy .inst-fila-real { display: block; color: var(--mq-muted); font-size: 14px; font-weight: 500; margin-top: 2px; }
+.hoy .inst-fila-score { margin-left: auto; font-size: 24px; font-weight: 600; }
+.hoy .inst-chev { color: var(--mq-faint); flex: none; }
+.hoy .inst-fila .canal { margin-top: 10px; }
+.hoy .inst-fila-nota { display: block; font-size: 12px; color: var(--mq-faint); margin-top: 6px; }
+
+/* Peso: tarjeta con chip-ícono y link lima */
+.hoy .inst-peso {
+  display: block; width: 100%; margin-top: 12px; padding: 16px; text-align: left;
+  background: var(--mq-card); border: 1px solid var(--mq-line); border-radius: 10px;
+  color: var(--mq-ink); font: inherit; cursor: pointer; box-shadow: none;
+}
+.hoy .inst-peso:hover, .hoy .inst-peso:active { background: var(--mq-card2); }
+.hoy .inst-peso-top { display: flex; align-items: center; gap: 12px; }
+.hoy .inst-chip {
+  width: 38px; height: 38px; border-radius: 8px; display: grid; place-items: center; flex: none;
+  border: 1px solid var(--mq-line); background: var(--mq-card2); color: var(--mq-muted);
+}
+.hoy .inst-peso-txt { font-weight: 700; font-size: 15px; }
+.hoy .inst-peso-ir {
+  margin-left: auto; color: var(--mq-lime); font-weight: 700; font-size: 14px;
+  display: inline-flex; align-items: center; gap: 2px; white-space: nowrap;
+}
+.hoy .inst-peso-sub { display: block; color: var(--mq-muted); font-size: 13px; margin-top: 8px; }
+
+/* Debajo del panel: una sola caja de filas compactas (foto, Preparación, nota,
+   agua, check-in, dormir, actividad). Sin tarjetas grandes apiladas. */
+.hoy .hoy-filas {
+  margin-top: 12px; border: 1px solid var(--mq-line); border-radius: 10px;
+  overflow: hidden; background: var(--mq-card); color: var(--mq-ink);
+}
+.hoy .hoy-filas > * { border-bottom: 1px solid var(--mq-line); }
+.hoy .hoy-filas > *:last-child { border-bottom: 0; }
+.hoy .hoy-slot { min-height: 0; display: block; }
+.hoy .hoy-slot .hoy-foto {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px;
+  padding: 12px 16px; background: transparent; color: var(--mq-ink); border: 0;
+  border-radius: 0; font-size: 15px; font-weight: 700; text-align: left; box-shadow: none;
+}
+.hoy .hoy-slot .hoy-foto:active { background: var(--mq-card2); }
+.hoy .hoy-slot .hoy-continuar-btn {
+  width: 100%; min-height: 64px; border-radius: 0; background: var(--mq-lime);
+  color: var(--mq-onlime); border: 0; box-shadow: none; font-size: 17px; font-weight: 800;
+}
+.hoy .hoy-filas > .hoy-nota { display: block; padding: 10px 16px; margin: 0; font-size: 13px; color: var(--mq-muted); }
+.hoy .hoy-filas .prep-fila, .hoy .hoy-filas section.prep-vacia {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+  min-height: 56px; padding: 12px 16px; background: transparent; border: 0; border-radius: 0;
+  color: var(--mq-ink); font: inherit; text-align: left; box-shadow: none; margin: 0;
+}
+.hoy .hoy-filas .prep-fila:active { background: var(--mq-card2); }
+.hoy .hoy-filas .prep-t { font-size: 16px; font-weight: 700; margin: 0; }
+.hoy .hoy-filas .prep-r { font-size: 14px; color: var(--mq-muted); margin: 0; }
+.hoy .hoy-filas .prep-ir { color: var(--mq-lime); font-weight: 700; font-size: 14px; margin-top: 4px; }
+.hoy .hoy-filas .prep-esqueleto { min-height: 56px; }
+.hoy .hoy-filas section.warn { margin: 0; border: 0; border-radius: 0; padding: 12px 16px; background: transparent; box-shadow: none; }
+.hoy .hoy-filas .nota { margin: 0; }
+.hoy .hoy-filas .nota-b {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px;
+  padding: 12px 16px; background: transparent; border: 0; border-radius: 0;
+  color: var(--mq-ink); font-size: 15px; font-weight: 700; text-align: left; box-shadow: none;
+}
+.hoy .hoy-filas .nota-b:active { background: var(--mq-card2); }
+.hoy .hoy-filas .nota-t { flex: 1; min-width: 0; }
+.hoy .hoy-filas .nota-d { padding: 0 16px 14px; }
+.hoy .hoy-filas .pleg { margin: 0; }
+.hoy .hoy-filas .pleg-b {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px;
+  padding: 12px 16px; background: transparent; border: 0; border-radius: 0;
+  color: var(--mq-ink); font-size: 16px; text-align: left; box-shadow: none; flex-wrap: wrap;
+}
+.hoy .hoy-filas .pleg-b:active { background: var(--mq-card2); }
+.hoy .hoy-filas .pleg-b b { font-weight: 700; font-size: 16px; }
+.hoy .hoy-filas .pleg-r {
+  flex: 1; min-width: 0; text-align: right; font-size: 14px; color: var(--mq-muted);
+  white-space: normal; overflow: visible; text-overflow: clip;
+}
+.hoy .hoy-filas .vacio-ch { color: var(--mq-faint); flex: none; }
+.hoy .hoy-filas .pleg-c { margin: 0; padding: 4px 16px 16px; }
+.plano .hoy .hoy-filas .pleg-c section, .hoy .hoy-filas .pleg-c section {
+  background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0;
+}
+.hoy .hoy-filas #hoy-agua { padding: 12px 16px 16px; margin: 0; }
+.plano .hoy .hoy-filas #hoy-agua { background: transparent; }
+.hoy .hoy-filas #hoy-agua h3 { font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--mq-ink); margin: 0 0 10px; }
+.hoy .hoy-filas button:not(.pleg-b):not(.nota-b):not(.prep-fila):not(.hoy-foto):not(.hoy-continuar-btn) { border-radius: 8px; box-shadow: none; }
+.hoy .hoy-filas .escala button.on, .hoy .hoy-filas button.pri:not(:disabled), .hoy .hoy-filas button.cta:not(:disabled) {
+  background: var(--mq-lime); color: var(--mq-onlime); border-color: var(--mq-lime); box-shadow: none;
+}
+.hoy .hoy-filas input, .hoy .hoy-filas select, .hoy .hoy-filas textarea {
+  background: var(--mq-card2); border: 1px solid var(--mq-line); border-radius: 8px; color: var(--mq-ink);
+}
+@media (max-width: 380px) {
+  .hoy .hoy-filas .pleg-r { order: 3; flex: 1 1 100%; width: 100%; text-align: left; }
+  .hoy .hoy-filas .pleg-b .vacio-ch { margin-left: auto; }
+  .hoy .inst-lectura { font-size: 72px; }
+}
+
+/* Actividad dentro de Hoy: mismo sistema (radios 10/8, sin glow, grilla) */
+.hoy .act-inst { gap: 12px; }
+.hoy .act-inst h3 { font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--mq-ink); margin: 0; }
+.hoy .gps-grande {
+  min-height: 64px; border-radius: 10px; font-size: 17px; font-weight: 800; box-shadow: none;
+  background: var(--mq-lime); color: var(--mq-onlime); border: 1px solid var(--mq-lime);
+}
+.hoy .gps-grande.sec { background: var(--mq-card); color: var(--mq-ink); border: 1px solid var(--mq-line); }
+.hoy .gps-grande:disabled { opacity: 0.55; }
+.hoy .pasos-inst {
+  display: grid; gap: 10px; padding: 16px; border-radius: 10px; background: var(--mq-card);
+  border: 1px solid var(--mq-line); box-shadow: none;
+}
+.hoy .pasos-inst .gps-rotulo, .hoy .act-inst .gps-rotulo {
+  font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--mq-muted);
+}
+.hoy .pasos-inst .pasos-n { font-size: 62px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+.hoy .act-cta { min-height: 56px; border-radius: 8px; box-shadow: none; }
+.hoy .act-sec { min-height: 52px; border-radius: 8px; background: var(--mq-card2); color: var(--mq-ink); border: 1px solid var(--mq-line); }
+.hoy .act-tit { font-size: 16px; font-weight: 700; }
+.hoy .act-inst input, .hoy .act-inst select { min-height: 48px; border-radius: 8px; }
+.hoy .gps-inst .gps-dist { font-size: 62px; font-weight: 600; letter-spacing: -0.03em; }
+.hoy .gps-inst .gps-dato { font-size: clamp(20px, 5.8vw, 29px); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.hoy .gps-inst .gps-hoja { border: 1px solid var(--mq-line); border-radius: 10px; background: var(--mq-card); }
+.hoy .trazo, .hoy .mapa { border-radius: 10px; border: 1px solid var(--mq-line); }
+
+/* Barra inferior de la maqueta: casi negra, sin píldora, activo lima con barra */
+nav { background: var(--mq-navbg); border-top: 1px solid var(--mq-line); box-shadow: none; padding-top: 0; }
+nav button { background: transparent; border-color: transparent; border-radius: 0; color: var(--mq-faint); position: relative; box-shadow: none; }
+nav button.on { background: transparent; color: var(--mq-lime); font-weight: 700; }
+nav button.on::before {
+  content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: 24px; height: 3px; background: var(--mq-lime); border-radius: 0 0 2px 2px;
+}
+.tema-claro nav { background: var(--mq-navbg); border-top-color: var(--mq-line); }
+.tema-claro nav button { color: var(--mq-faint); }
+.tema-claro nav button.on { color: var(--mq-lime); }
+.tema-claro nav button.on::before { background: var(--mq-lime); }
+
+/* Correcciones auditoría Antigravity: fondo maqueta, 320px, grilla GPS */
+body:has(div:not([hidden]) > .hoy) { background: var(--mq-bg); }
+.hoy .inst-delta { font-size: 14px; font-weight: 600; margin-top: 8px; color: var(--mq-ink); }
+.hoy .inst-fila:focus-visible, .hoy .inst-peso:focus-visible,
+.hoy .hoy-filas .pleg-b:focus-visible, .hoy .hoy-filas .nota-b:focus-visible,
+.hoy .hoy-filas .prep-fila:focus-visible, .hoy .hoy-filas .hoy-foto:focus-visible {
+  outline: 2px solid var(--mq-lime); outline-offset: -3px;
+}
+/* Botones dentro de las filas: foco por fuera (lima sobre lima no se ve) */
+.hoy .hoy-filas button:focus-visible { outline: 2px solid var(--mq-lime); outline-offset: 2px; }
+/* Continuar es lima a todo el ancho: foco interior en onlime */
+.hoy .hoy-filas .hoy-continuar-btn:focus-visible { outline: 2px solid var(--mq-onlime); outline-offset: -3px; }
+.hoy .inst-big, .hoy .inst-meta-row { flex-wrap: wrap; }
+.hoy .inst-meta-row > span:last-child { text-align: right; margin-left: auto; }
+.bento.hoy > *:nth-child(6) { animation-delay: 240ms; }
+.bento.hoy > *:nth-child(7) { animation-delay: 280ms; }
+.hoy .hoy-filas .pleg-c h3 {
+  font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: 0;
+  color: var(--mq-ink); margin: 0 0 10px;
+}
+.hoy .gps-inst .gps-fila {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--mq-line);
+  border: 1px solid var(--mq-line); border-radius: 10px; overflow: hidden;
+}
+.hoy .gps-inst .gps-fila > div { background: var(--mq-card); padding: 14px; min-width: 0; }
+.hoy .gps-inst .gps-pausar, .hoy .gps-inst .gps-terminar {
+  min-height: 64px; border-radius: 8px; box-shadow: none; font-size: 17px; font-weight: 800;
+}
+.hoy .gps-inst .gps-terminar:not(:disabled) {
+  background: var(--mq-lime); color: var(--mq-onlime); border-color: var(--mq-lime);
+}
+@media (max-width: 380px) {
+  .hoy .inst-lectura { font-size: clamp(56px, 19vw, 72px); }
+  .hoy .pasos-inst .pasos-n { font-size: clamp(42px, 12.5vw, 62px); }
+  .hoy .gps-inst .gps-dist { font-size: clamp(44px, 14vw, 62px); }
+}
+
+/* Cascada auditoría: checkbox, pri/disabled, hover/active y nav sin píldora */
+.hoy .hoy-filas input:not([type='checkbox']), .hoy .hoy-filas select, .hoy .hoy-filas textarea {
+  background: var(--mq-card2); border: 1px solid var(--mq-line); border-radius: 8px; color: var(--mq-ink);
+}
+.hoy .hoy-filas input[type='checkbox']:checked { background: var(--mq-lime); border-color: var(--mq-lime); }
+.hoy .act-inst button.gps-grande, .hoy .act-inst button.gps-grande:disabled {
+  min-height: 64px; border-radius: 10px; font-size: 17px; font-weight: 800; box-shadow: none;
+  background: var(--mq-lime); color: var(--mq-onlime); border: 1px solid var(--mq-lime);
+}
+.hoy .act-inst button.gps-grande.sec, .hoy .act-inst button.gps-grande.sec:disabled {
+  background: var(--mq-card); color: var(--mq-ink); border: 1px solid var(--mq-line);
+}
+.hoy .act-inst button.gps-grande:disabled { opacity: 0.55; }
+.hoy .act-inst button.act-cta { min-height: 56px; border-radius: 8px; box-shadow: none; }
+.hoy button.inst-paso-btn:hover:not(:disabled), .hoy button.inst-paso-btn:active:not(:disabled),
+.hoy .hoy-slot button.hoy-continuar-btn:hover:not(:disabled),
+.hoy .hoy-slot button.hoy-continuar-btn:active:not(:disabled),
+.hoy button.inst-acceso.main:hover:not(:disabled), .hoy button.inst-acceso.main:active:not(:disabled) {
+  background: var(--mq-lime); color: var(--mq-onlime); border-color: var(--mq-lime); filter: none;
+}
+.hoy button.act-sec:hover:not(:disabled), .hoy button.act-sec:active:not(:disabled),
+.hoy button.inst-acceso.sec:hover:not(:disabled), .hoy button.inst-acceso.sec:active:not(:disabled) {
+  background: var(--mq-card2); color: var(--mq-ink); border-color: var(--mq-line);
+}
+.hoy button.inst-acceso.rec { border-color: var(--mq-lime); box-shadow: inset 0 0 0 1px var(--mq-lime); }
+.hoy .gps-inst button.pri.gps-pausar:not(:disabled) {
+  background: var(--mq-lime); color: var(--mq-onlime); border-color: var(--mq-lime);
+}
+nav button:hover:not(:disabled), nav button:active:not(:disabled),
+nav button.on:hover:not(:disabled), nav button.on:active:not(:disabled),
+.tema-claro nav button.on:hover:not(:disabled) { background: transparent; }
+
+/* Auditoría ciega 6,5: hover/active/filter de .hoy-filas en tokens maqueta
+   (la cascada vieja pintaba ac-soft/ac-press y brightness) y chips de sueño. */
+.hoy .hoy-filas button:not(.pri):not(.cta):not(.hoy-continuar-btn):not(.on):not(.mant):hover:not(:disabled),
+.hoy .hoy-filas button:not(.pri):not(.cta):not(.hoy-continuar-btn):not(.on):not(.mant):active:not(:disabled) {
+  background: var(--mq-card2); color: var(--mq-ink); filter: none;
+}
+.hoy .hoy-filas .chip:hover:not(:disabled), .hoy .hoy-filas .chip:active:not(:disabled),
+.hoy .hoy-filas .escala button:not(.on):hover:not(:disabled),
+.hoy .hoy-filas .escala button:not(.on):active:not(:disabled) { border-color: var(--mq-line); }
+.hoy .hoy-filas button.pri:hover:not(:disabled), .hoy .hoy-filas button.pri:active:not(:disabled),
+.hoy .hoy-filas button.cta:hover:not(:disabled), .hoy .hoy-filas button.cta:active:not(:disabled),
+.hoy .hoy-filas .escala button.on:hover:not(:disabled), .hoy .hoy-filas .escala button.on:active:not(:disabled),
+.hoy .hoy-filas .chip.on:hover:not(:disabled), .hoy .hoy-filas .chip.on:active:not(:disabled) {
+  background: var(--mq-lime); color: var(--mq-onlime); border-color: var(--mq-lime); filter: none;
+}
+/* Pausar (sin .pri) en tarjeta maqueta, no --sf-2 viejo */
+.hoy .gps-inst button.gps-pausar:not(.pri) {
+  background: var(--mq-card2); color: var(--mq-ink); border: 1px solid var(--mq-line);
+}
+/* Chips rápidos de sueño: entran a 320px y el elegido es lima maqueta */
+.hoy .hoy-filas .sq-chip { padding-inline: 2px; font-size: 13px; white-space: nowrap; }
+/* Reposo de botones comunes en tokens maqueta, igual que hover/active */
+.hoy .hoy-filas button:not(.pri):not(.cta):not(.hoy-continuar-btn):not(.on):not(.mant):not(.pleg-b):not(.nota-b):not(.prep-fila):not(.hoy-foto):not(.ghost) {
+  background: var(--mq-card2); color: var(--mq-ink); border-color: var(--mq-line);
+}
+.hoy .hoy-filas .chip.on, .hoy .hoy-filas .chip[aria-pressed='true'] {
+  background: var(--mq-lime); border-color: var(--mq-lime); color: var(--mq-onlime);
+}
+.hoy .hoy-filas .sq-chip.on::before { content: none; }
