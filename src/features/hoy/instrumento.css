@@ -5,9 +5,9 @@
 .inst-lectura small { font-size: 14px; color: var(--tx-2); margin-left: 6px; }
 .inst-paso { margin: 0; font-size: 16px; }
 .inst-accesos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
-.inst-acceso { min-height: 52px; font-size: 16px; background: var(--ac); color: var(--on-ac); border: 0; border-radius: var(--r-ctl); }
+.inst-acceso { min-height: 52px; font-size: 16px; background: var(--ac); color: var(--on-ac); border: 0; border-radius: var(--r-ctl); box-shadow: var(--sombra-glow-ac); }
 .inst-filas { display: flex; flex-direction: column; gap: var(--sp-2); }
 .inst-fila { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); font-size: 14px; min-width: 0; }
 .inst-fila b { white-space: nowrap; }
 .inst-peso { margin: 0; font-size: 12px; }
-.inst-grabando { background: var(--ac); color: var(--on-ac); }
+.inst-grabando { background: var(--ac); color: var(--on-ac); box-shadow: var(--sombra-glow-ac); }

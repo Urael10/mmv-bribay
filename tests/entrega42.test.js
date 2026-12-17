@@ -454,7 +454,7 @@ test('Android: ícono monocromo de la barra de estado, canal y config de Capacit
   assert.match(cfg, /LocalNotifications: \{\s*smallIcon: 'ic_stat_mmv',\s*iconColor: '#C8F04E'/)
   assert.match(cfg, /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(cfg, /server: \{androidScheme: 'https'\}/)
-  assert.match(leer('src/tokens.css'), /--ac:\s*#c8f04e/i) // el acento de la notificación es el de la app
+  assert.match(leer('src/tokens.css'), /--ac:\s*#b8ff00/i) // lima eléctrico de la app; sincronizar iconColor requiere OK para capacitor.config.ts
   assert.equal(CANAL.id, 'recordatorios')
   assert.ok(CANAL.importance >= 3)
   // lo que genera «cap sync» y va versionado incluye el plugin

@@ -22,15 +22,15 @@
   --tx-dis: #7d858f; /* texto deshabilitado (exento de contraste, se lee igual) */
   --mu: var(--tx-2); /* alias histórico: .mu y var(--mu) siguen funcionando */
 
-  /* Acción: lima de señal = todo lo tocable y lo vivo. Nunca para texto informativo */
-  --ac: #c8f04e;
-  --on-ac: #141a05; /* texto sobre relleno lima */
-  --ac-soft: rgba(200, 240, 78, 0.14); /* hover y selección suave */
-  --ac-press: rgba(200, 240, 78, 0.28); /* presionado */
+  /* Acción: lima eléctrico = todo lo tocable y lo vivo. Nunca para texto informativo */
+  --ac: #b8ff00;
+  --on-ac: #101600; /* texto sobre relleno lima */
+  --ac-soft: rgba(184, 255, 0, 0.2); /* hover y selección */
+  --ac-press: rgba(184, 255, 0, 0.36); /* presionado */
 
   /* Énfasis: lima = accionable/vivo; un único destacado por pantalla */
-  --pr: #c8f04e;
-  --on-pr: #141a05;
+  --pr: #b8ff00;
+  --on-pr: #101600;
 
   /* Estados (siempre con ícono o texto, nunca solo color) */
   --pos: #4ade80;
@@ -44,9 +44,9 @@
   --dis-tx: var(--tx-dis);
 
   /* Tarjeta destacada (Alimentación de hoy) */
-  --hero-1: #26301a;
+  --hero-1: #2b3a12;
   --hero-2: #171d12;
-  --hero-bd: #67793a;
+  --hero-bd: #86a800;
   --hero-tx: #e6ecc9;
   --hero-ln: rgba(255, 255, 255, 0.14);
 
@@ -97,8 +97,8 @@
   /* Elevaciones refinadas y resplandores */
   --sombra-0: none;
   --sombra-2: 0 4px 14px rgba(0, 0, 0, 0.45), 0 12px 30px rgba(0, 0, 0, 0.35);
-  --sombra-glow-ac: 0 0 16px rgba(200, 240, 78, 0.28);
-  --sombra-glow-pr: 0 0 16px rgba(200, 240, 78, 0.28);
+  --sombra-glow-ac: 0 0 20px rgba(184, 255, 0, 0.42);
+  --sombra-glow-pr: 0 0 20px rgba(184, 255, 0, 0.42);
   --sombra-glow-pos: 0 0 16px rgba(74, 222, 128, 0.28);
   --sombra-pill: 0 2px 8px rgba(0, 0, 0, 0.3);
 
@@ -107,7 +107,7 @@
   --sf-hover: #20262d;
   --sf-active: #2a3139;
   --bd-sutil: rgba(255, 255, 255, 0.08);
-  --bd-focus: rgba(200, 240, 78, 0.65);
+  --bd-focus: rgba(184, 255, 0, 0.85);
 
   /* Radios complementarios */
   --r-pill: 9999px;
@@ -127,7 +127,7 @@
   --fs-56: 56px;
 }
 
-/* Tema claro Instrumento: lima oscura legible sobre claro */
+/* Tema claro Instrumento: lima eléctrica oscurecida hasta AA sobre claro */
 .tema-claro {
   color-scheme: light;
   --bg: #f4f3ee;
@@ -143,23 +143,25 @@
   --tx-2: #3f444a;
   --tx-3: #555b61;
   --tx-dis: #7d8288;
-  --ac: #3d6206;
+  --ac: #3f7300;
   --on-ac: #ffffff;
-  --ac-soft: rgba(61, 98, 6, 0.12);
-  --ac-press: rgba(61, 98, 6, 0.22);
-  --pr: #3d6206;
+  --ac-soft: rgba(63, 115, 0, 0.16);
+  --ac-press: rgba(63, 115, 0, 0.28);
+  --pr: #3f7300;
   --on-pr: #ffffff;
   --pos: #166534;
   --neg: #b42318;
   --warn: #92400e;
   --warn-2: #854d0e;
   --info: #1d4ed8;
-  --hero-1: #eef3dc;
-  --hero-2: #e2eac6;
-  --hero-bd: #67793a;
+  --hero-1: #eef7d2;
+  --hero-2: #dff0ae;
+  --hero-bd: #5f8f00;
   --hero-tx: #2c3a12;
   --bd-sutil: rgba(0, 0, 0, 0.1);
-  --bd-focus: rgba(61, 98, 6, 0.7);
+  --bd-focus: rgba(63, 115, 0, 0.9);
+  --sombra-glow-ac: 0 0 18px rgba(63, 115, 0, 0.32);
+  --sombra-glow-pr: 0 0 18px rgba(63, 115, 0, 0.32);
   --sombra-1: 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 18px rgba(0, 0, 0, 0.1);
 }
 

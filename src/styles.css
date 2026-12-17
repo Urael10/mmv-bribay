@@ -790,12 +790,14 @@ button.ghost {
 button.pri {
   background: var(--ac);
   color: var(--on-ac);
+  box-shadow: var(--sombra-glow-ac);
 }
 button.cta,
 button.plus {
   background: var(--pr);
   color: var(--on-pr);
   border-color: var(--pr);
+  box-shadow: var(--sombra-glow-pr);
 }
 button.enlace {
   border-color: transparent;

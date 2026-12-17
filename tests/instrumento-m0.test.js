@@ -35,8 +35,8 @@ const hex = (vars, nombre) => {
 }
 
 test('M0 Instrumento: identidad grafito/lima/ámbar y radios apenas redondeados', () => {
-  assert.equal(oscuro['--ac'], '#c8f04e') // lima de señal = accionable/vivo
-  assert.equal(claro['--ac'], '#3d6206') // lima oscura en claro
+  assert.equal(oscuro['--ac'], '#b8ff00') // lima eléctrico = accionable/vivo
+  assert.equal(claro['--ac'], '#3f7300') // lima eléctrica oscurecida hasta AA en claro
   assert.ok(oscuro['--warn'])
   for (const r of ['--r-card', '--r-tile', '--r-ctl']) assert.ok(parseInt(oscuro[r]) <= 10, r)
   assert.match(oscuro['--font-text'], /Archivo/)
@@ -50,6 +50,8 @@ for (const [nombre, vars] of [['oscuro', oscuro], ['claro', claro]]) {
       for (const bg of ['--bg', '--sf', '--sf-2'])
         assert.ok(contraste(hex(vars, fg), hex(vars, bg)) >= 4.5, `${fg} sobre ${bg}: ${contraste(hex(vars, fg), hex(vars, bg)).toFixed(2)}`)
     assert.ok(contraste(hex(vars, '--on-ac'), hex(vars, '--ac')) >= 4.5, 'on-ac/ac')
+    for (const bg of ['--bg', '--sf', '--sf-2'])
+      assert.ok(contraste(hex(vars, '--ac'), hex(vars, bg)) >= 4.5, `--ac sobre ${bg}: ${contraste(hex(vars, '--ac'), hex(vars, bg)).toFixed(2)}`)
     for (const fg of ['--ac', '--bd', '--pista', '--warn'])
       assert.ok(contraste(hex(vars, fg), hex(vars, '--bg')) >= 3, `${fg} sobre --bg`)
     assert.ok(contraste(hex(vars, '--hero-tx'), hex(vars, '--hero-2')) >= 4.5, 'hero')
