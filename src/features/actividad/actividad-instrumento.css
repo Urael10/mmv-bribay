@@ -10,3 +10,21 @@
 .gps-inst .gps-pausar, .gps-inst .gps-terminar { width: 100%; min-height: 56px; font-size: 18px; }
 .gps-inst .gps-hoja { border: 1px solid var(--bd); border-radius: var(--r-card, 10px); padding: 16px; display: grid; gap: 10px; }
 .gps-inst .gps-hoja button { min-height: 48px; width: 100%; }
+/* Segundo pase premium: Actividad y cuerpo sin anillos ni formularios viejos. */
+.act-inst { display: grid; gap: 14px; }
+.act-inst .gps-rotulo, .pasos-inst .gps-rotulo { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--tx-2); font-weight: 700; }
+.gps-web { padding: 4px 0 2px; }
+.gps-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gps-grande { min-height: 64px; font-size: 19px; font-weight: 800; border-radius: 16px; box-shadow: var(--sombra-glow-pr); }
+.gps-grande:disabled { opacity: .92; }
+.gps-nota { margin: 0; font-size: 13px; }
+.pasos-inst { display: grid; gap: 10px; padding: 18px; border-radius: 18px; background: linear-gradient(160deg, var(--sf-hover, var(--sf)), var(--sf)); border: 1px solid var(--bd-sutil, var(--ln)); box-shadow: var(--sombra-1); }
+.pasos-cab { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.pasos-inst .pasos-n { font-family: var(--font-data); font-size: clamp(52px, 16vw, 76px); line-height: .95; font-weight: 700; letter-spacing: -.02em; }
+.pasos-cuerpo { display: grid; gap: 4px; }
+.act-cta { min-height: 56px; padding: 0 22px; font-size: 17px; font-weight: 800; border-radius: 16px; box-shadow: var(--sombra-glow-pr); }
+.act-sec { min-height: 52px; padding: 0 20px; font-weight: 700; border-radius: 16px; background: var(--sf-2); color: var(--tx); border: 1px solid var(--bd-sutil, var(--ln)); }
+.act-ancho { width: 100%; }
+.act-tit { margin: 10px 0 0; font-size: 20px; letter-spacing: -.01em; }
+.act-inst input, .act-inst select { min-height: 52px; border-radius: 14px; font-size: 16px; }
+.act-inst details { border-top: 1px solid var(--ln); padding-top: 10px; }

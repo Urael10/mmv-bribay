@@ -140,12 +140,14 @@ export default function MotorGps() {
 
   if (!nativo) {
     return (
-      <section>
-        <h3>Caminata / Bicicleta con GPS</h3>
-        <p className="mu">
-          En la web el GPS solo registra con la pantalla encendida y MMV visible; no apagues la pantalla ni
-          cambies de app. El registro con pantalla apagada funciona en la app Android (APK). La web y el APK no
-          comparten datos: pasalos por exportar/importar backup.
+      <section className="gps-inst gps-web">
+        <span className="gps-rotulo">Caminata / Bicicleta con GPS</span>
+        <div className="gps-acciones">
+          <button type="button" className="pri gps-grande" disabled aria-describedby="gps-web-nota">Caminata</button>
+          <button type="button" className="pri gps-grande" disabled aria-describedby="gps-web-nota">Bicicleta</button>
+        </div>
+        <p id="gps-web-nota" className="mu gps-nota">
+          Con pantalla apagada registra en la app Android (APK). En la web contá pasos abajo, con la pantalla encendida.
         </p>
       </section>
     )
@@ -179,10 +181,7 @@ export default function MotorGps() {
   return (
     <section className={instrumento ? 'gps-inst' : undefined}>
       <h3>Caminata / Bicicleta con GPS</h3>
-      <p className="mu">
-        Registra con la pantalla apagada. Quitar MMV de recientes termina el seguimiento; al reabrir se ofrece
-        recuperar lo guardado. Para que Android no lo corte, dejá MMV en batería «Sin restricciones».
-      </p>
+      <p className="mu gps-nota">Pantalla apagada OK. Batería de MMV en «Sin restricciones».</p>
       {mensaje && <p role="status">{mensaje}</p>}
       {hoja.hoja && abierta && (
         <div className="gps-hoja" role="dialog" aria-label={hoja.titulo}>
@@ -229,12 +228,12 @@ export default function MotorGps() {
       )}
       {!abierta && !resumen && (
         <>
-          <div className="row">
-            <button type="button" className="pri" disabled={ocupado}
+          <div className="gps-acciones">
+            <button type="button" className="pri gps-grande" disabled={ocupado}
               onClick={() => actuar(() => motor.iniciar('caminata'), 'Registrando caminata. Podés apagar la pantalla.')}>
               Empezar caminata
             </button>
-            <button type="button" className="pri" disabled={ocupado}
+            <button type="button" className="pri gps-grande" disabled={ocupado}
               onClick={() => actuar(() => motor.iniciar('bicicleta'), 'Registrando bicicleta. Podés apagar la pantalla.')}>
               Empezar bicicleta
             </button>

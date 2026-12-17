@@ -1,0 +1,12 @@
+/* Segundo pase premium: Preparación sin anillo, número + canal. */
+.prep-num { display: grid; gap: 10px; min-width: 150px; flex: 0 0 170px; }
+.prep-cab .prep-n { flex-direction: row; align-items: baseline; gap: 6px; font-size: 64px; font-weight: 700; }
+.prep-cab .prep-n small { font-size: 16px; }
+@media (max-width: 480px) { .prep-cab { flex-direction: column; align-items: stretch; } .prep-num { flex: none; } }
+
+/* Segundo pase premium: ningún botón principal de solo borde. */
+button { background: var(--sf-2); color: var(--tx); border: 1px solid var(--bd-sutil, var(--ln)); font-weight: 700; }
+button.ghost { background: var(--sf-2); color: var(--tx); border: 1px solid var(--bd-sutil, var(--ln)); }
+button.pri, button.cta, button.plus { background: var(--ac); color: var(--on-ac); border-color: var(--ac); }
+button.enlace { background: transparent; border-color: transparent; color: var(--ac); }
+nav button { background: transparent; border-color: transparent; }

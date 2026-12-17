@@ -36,8 +36,9 @@ test('Anillo es decorativo y se dibuja con SVG, sin librerías', () => {
   assert.match(a, /pathLength="100"/)
   assert.doesNotMatch(a, /^import .* from '(?!\.\.\/domain\/anillo)/m)
 })
-test('Preparación y Comida usan el anillo; Hoy ya no (panel segmentado, sin teselas)', () => {
-  assert.match(leer('src/features/coach/Preparacion.jsx'), /<Anillo[\s\S]*meta=\{100\}/)
+test('Preparación usa canal segmentado; Hoy ya no usa anillo (panel segmentado, sin teselas)', () => {
+  assert.match(leer('src/features/coach/Preparacion.jsx'), /<CanalSegmentado total=\{10\}/)
+  assert.doesNotMatch(leer('src/features/coach/Preparacion.jsx'), /Anillo/)
   assert.match(leer('src/features/comidas/FilaAlimentacion.jsx'), /<Anillo( tam=\{40\})? valor=\{t\.kcal\}/)
   assert.doesNotMatch(leer('src/features/hoy/Hoy.jsx'), /Anillo|Tesela/)
 })

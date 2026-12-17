@@ -1,5 +1,5 @@
 import {useState, useEffect, useMemo} from 'react'
-import Anillo from '../../ui/Anillo'
+import CanalSegmentado from '../../ui/CanalSegmentado'
 import {NOMBRES} from '../../domain/preparacion'
 import {pedidoPreparacion} from '../../domain/checkin'
 import {cargarPrep, calcPrep} from './prep'
@@ -35,17 +35,13 @@ export default function Preparacion({h, onCheckin}) {
       <h3>Preparación para entrenar</h3>
       <>
         <div className="prep-cab">
-          <Anillo
-            valor={r.puntaje}
-            meta={100}
-            tam={128}
-            clase={r.etiqueta.c === 'up' ? 'ok' : r.etiqueta.c === 'down' ? 'bajo' : ''}
-          >
+          <div className="prep-num">
             <span className="prep-n">
               <span className={'sc ' + r.etiqueta.c}>{r.puntaje}</span>
               <small>/ 100</small>
             </span>
-          </Anillo>
+            <CanalSegmentado total={10} hechos={Math.round(r.puntaje / 10)} etiqueta="Preparación" />
+          </div>
           <div className="prep-cuerpo">
             <p className="prep-t">{r.etiqueta.t}</p>
             <p className="mu prep-r">{r.recomendacion.texto}</p>

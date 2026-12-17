@@ -13,6 +13,7 @@ import {permiteServiceWorker} from './platform/plataforma.js'
 import './fuentes.css'
 import './tokens.css'
 import './styles.css'
+import './premium.css'
 // M5 · tema Instrumento guardado (oscuro por defecto, claro opcional)
 try { document.documentElement.classList.toggle('tema-claro', localStorage.getItem('mv_tema') === 'claro') } catch {}
 class Fallo extends Component {

@@ -145,9 +145,10 @@ test('los dominios nuevos son lógica pura: sin React, Dexie ni navegador', () =
     assert.doesNotMatch(c, /from 'react|from '\.\.\/data|localStorage|document\.|window\./, f)
   }
 })
-test('el contador de pasos usa el anillo, el estado con ícono + texto y la meta editable', () => {
+test('el contador de pasos usa número grande + canal segmentado, estado con ícono + texto y meta editable', () => {
   const a = leer('src/features/actividad/ActividadFisica.jsx')
-  assert.match(a, /<Anillo valor=\{pasosHoy\} meta=\{ef\.valor\}/)
+  assert.match(a, /<CanalSegmentado[\s\S]*etiqueta="Miles de pasos"/)
+  assert.doesNotMatch(a, /<Anillo/)
   assert.match(a, /<Icono n=\{est\.icono\}/)
   assert.match(a, /id="meta-pasos"/)
   assert.match(a, /Sin conexión · el conteo sigue igual/)
