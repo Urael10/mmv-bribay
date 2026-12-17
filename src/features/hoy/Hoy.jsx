@@ -15,6 +15,7 @@ import {habitualNoche, OBJETIVO_SUENO_H} from '../../domain/sueno'
 import Icono from '../../ui/Icono'
 import NotaDelDia from './NotaDelDia'
 import PanelInstrumento from './PanelInstrumento'
+import {ctaEntreno} from './ctaEntreno'
 import useMeta from './useMeta'
 import {sentir, festejadaHoy} from '../../services/feedback'
 
@@ -53,14 +54,22 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
     [reinicio, setReinicio] = useState(null), // lo que había antes de «Reiniciar», para deshacerlo sin preguntar
     [pedir, setPedir] = useState({id: '', n: 0}), // a qué bloque del check-in llevar (sube con cada pedido)
     [habitual, setHabitual] = useState(null), // hora habitual de acostarse y levantarse (últimos días)
+    [lento, setLento] = useState(false), // tardó 3 s: el panel deja de reservar, pero Preparación sigue esperando el dato
+    [falloHoy, setFalloHoy] = useState(false), // solo el rechazo: recién ahí Preparación muestra sin dato
     meta = +cfg('meta', 2500),
-    enCurso = haySesionEnCurso(localStorage.getItem('mv_sesion'))
+    enCurso = haySesionEnCurso(localStorage.getItem('mv_sesion')), // síncrono: localStorage no carga
+    enCursoSlot = enCurso,
+    cta = ctaEntreno({enCurso: enCursoSlot, videosSinMarcar: videos.length > 0})
   useEffect(() => {
+    // A los 3 s se marca sin dato, pero la lectura NO se descarta: si llega
+    // tarde, entra igual y limpia la marca. Solo el rechazo deja sin dato.
+    const tarde = setTimeout(() => setLento(true), 3000)
     db.habitos.get(hoy()).then(x => {
+      clearTimeout(tarde)
       if (x) setH(x)
-      setCkAb(!checkinHecho(x)) // el check-in se abre solo si todavía no lo hiciste hoy
       setCargado(true)
-    })
+      setLento(false); setFalloHoy(false)
+    }).catch(() => { clearTimeout(tarde); setFalloHoy(true) })
     db.habitos
       .where('fecha')
       .between(sumaDias(hoy(), -8), hoy(), true, false)
@@ -142,15 +151,15 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
     const ml = log[log.length - 1]
     g({agua: Math.max(0, (+h.agua || 0) - ml), aguaLog: log.slice(0, -1)})
   }
-  const resumenCk = checkinHecho(h) ? 'Hecho' : '20 segundos'
+  const ckHecho = cargado ? checkinHecho(h) : undefined, // único true/false/undefined: undefined = cargando o sin dato, nadie muestra «Pendiente»
+  resumenCk = ckHecho === undefined ? '' : ckHecho ? 'Hecho' : 'Pendiente · 20 s'
   // Entrega 49: agua y sueño festejan su meta (sonido/vibración; el festejo de pasos vive en el panel,
   // que es quien lee los pasos al día); el check-in completo da un toque corto de «guardado».
   useMeta('agua', cargado ? +h.agua || 0 : null, meta)
   useMeta('sueno', cargado ? +String(h.sueno ?? '').replace(',', '.') || 0 : null, OBJETIVO_SUENO_H)
-  const ckHecho = cargado ? checkinHecho(h) : null,
-    ckAntes = useRef(null)
+  const ckAntes = useRef(null)
   useEffect(() => {
-    if (ckHecho === null) return
+    if (ckHecho === undefined) return
     if (ckAntes.current === false && ckHecho) sentir('guardar')
     ckAntes.current = ckHecho
   }, [ckHecho])
@@ -167,46 +176,55 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
         aguaAbierta={aguaAb}
         onSueno={() => abrirCk('hoy-sueno-reg')}
         onEntreno={onEmpezar}
+        onCheckin={() => abrirCk('hoy-checkin')}
+        enCurso={enCursoSlot}
+        checkinHecho={ckHecho}
+        sinDato={lento || falloHoy}
         refresco={`${h.agua}|${h.sueno ?? ''}|${masAb}`}
       />
+      {/* A′ v2: slot de entreno único con altura reservada (Continuar o Foto);
+          Preparación no salta cuando Dexie resuelve la sesión. Avisos debajo. */}
+      <div className="hoy-slot">
+        {cta.grande && (
+          <button className="cta hoy-continuar-btn" onClick={onEmpezar}>
+            CONTINUAR ENTRENO
+          </button>
+        )}
+        {!cta.grande && (
+          <>
+        <button
+          type="button"
+          className="hoy-foto"
+          aria-label="Foto de la pizarra: empezar entreno con foto"
+          onClick={e => e.currentTarget.nextSibling.click()}
+        >
+          <Icono n="camara" tam={20} /> Foto de la pizarra
+        </button>
+        <input
+          hidden
+          type="file"
+          accept="image/*"
+          onChange={e => {
+            const f = e.target.files[0]
+            e.target.value = ''
+            if (!f) return
+            dejarFoto(f)
+            onEmpezar()
+          }}
+        />
+          </>
+        )}
+      </div>
+      {cta.avisoSesion && <small className="mu hoy-nota">Tenés una sesión sin terminar.</small>}
+      {cta.avisoVideos && (
+        <small className="mu hoy-nota"><Icono n="video" tam={16} className="en-texto" /> Videos sin marcar como grabados (14 días): {videos.length}</small>
+      )}
       <Preparacion
         h={h}
         onCheckin={() => abrirCk('hoy-checkin')}
+        checkinHecho={ckHecho}
+        sinDato={falloHoy}
       />
-      <div className="hoy-cta">
-        <div className="ctafila">
-          <button className="cta" onClick={onEmpezar}>
-            {enCurso ? 'CONTINUAR ENTRENO' : 'EMPEZAR ENTRENO'}
-          </button>
-          {!enCurso && (
-            <>
-              <button
-                className="ctafoto"
-                aria-label="Empezar con una foto de la pizarra"
-                onClick={e => e.currentTarget.nextSibling.click()}
-              >
-                <Icono n="camara" tam={24} />
-              </button>
-              <input
-                hidden
-                type="file"
-                accept="image/*"
-                onChange={e => {
-                  const f = e.target.files[0]
-                  e.target.value = ''
-                  if (!f) return
-                  dejarFoto(f)
-                  onEmpezar()
-                }}
-              />
-            </>
-          )}
-        </div>
-        {enCurso && <small className="mu hoy-nota">Tenés una sesión sin terminar.</small>}
-        {videos.length > 0 && (
-          <small className="mu hoy-nota"><Icono n="video" tam={16} className="en-texto" /> Videos sin marcar como grabados (14 días): {videos.length}</small>
-        )}
-      </div>
       <AvisoDescarga />
       <NotaDelDia />
       {aguaAb && (

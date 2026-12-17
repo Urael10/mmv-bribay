@@ -31,7 +31,7 @@ test('las tarjetas ya no llevan borde: elevación con token', () => {
   assert.match(css, /max-width:\s*var\(--ancho-app\)/)
 })
 test('Hoy: el panel Instrumento es el primer bloque (después preparación, botón, agua, check-in, actividad)', () => {
-  const orden = ['<PanelInstrumento', '<Preparacion', 'EMPEZAR ENTRENO', '<AvisoDescarga', 'id="hoy-agua"', 'id="hoy-checkin"', 'id="hoy-mas"']
+  const orden = ['<PanelInstrumento', 'CONTINUAR ENTRENO', 'Foto de la pizarra', '<Preparacion', '<AvisoDescarga', 'id="hoy-agua"', 'id="hoy-checkin"', 'id="hoy-mas"']
   const pos = orden.map(t => hoy.indexOf(t))
   assert.ok(pos.every(p => p > 0), JSON.stringify(pos))
   assert.deepEqual([...pos].sort((a, b) => a - b), pos)
@@ -40,8 +40,10 @@ test('Hoy: el panel Instrumento es el primer bloque (después preparación, bot�
   for (const t of ['onComidas={onComidas}', "onSueno={() => abrirCk('hoy-sueno-reg')}", 'onEntreno={onEmpezar}', 'setAguaAb(true)'])
     assert.ok(hoy.includes(t), t)
 })
-test('Hoy: el check-in se abre solo si no está hecho y el contenido plegado sigue montado', () => {
-  assert.match(hoy, /setCkAb\(!checkinHecho\(x\)\)/)
+test('Hoy: el check-in arranca cerrado, no se abre ni se cierra solo, y el contenido plegado sigue montado', () => {
+  assert.match(hoy, /\[ckAb, setCkAb\] = useState\(false\)/)
+  assert.doesNotMatch(hoy, /setCkAb\(!checkinHecho/)
+  assert.doesNotMatch(hoy, /setCkAb\(false\)/)
   assert.match(hoy, /hidden=\{!abierto\}/)
   assert.match(hoy, /<ActividadFisica onVerRutas=\{onRutas\}/)
   assert.match(hoy, /<TarjetaCuerpo \/>/)

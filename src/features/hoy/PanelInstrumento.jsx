@@ -23,13 +23,17 @@ const FILAS = [
   ['entreno', 'Entreno', c => `${c.valor}/${c.meta} series`, c => [c.valor, c.meta]]
 ]
 
-export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAbierta, onSueno, onEntreno, refresco}) {
+export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAbierta, onSueno, onEntreno, onCheckin, enCurso, checkinHecho, sinDato: sinDatoHoy, refresco}) {
   const [dia, setDia] = useState(null),
-    [error, setError] = useState(''),
+    [error, setError] = useState(''), [sinDato, setSinDato] = useState(false),
     [metaPasos, setMetaPasos] = useState(null) // meta efectiva (configurada o promedio) solo para el festejo
   useEffect(() => {
     let vigente = true
     const f = hoy()
+    // A los 3 s se marca sin dato sin descartar la lectura: si llega tarde,
+    // entra y limpia la marca. Sin día inventado con metas fijas; el rechazo
+    // real se muestra como error.
+    const tarde = setTimeout(() => { if (vigente) setSinDato(true) }, 3000)
     Promise.all([
       db.habitos.get(f),
       db.comidas.where('fecha').equals(f).toArray(),
@@ -37,9 +41,12 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
       db.sesiones.where('fecha').equals(f).toArray(),
       db.medidas.toArray(),
       db.habitos.where('fecha').aboveOrEqual(sumaDias(f, -PROMEDIO_DIAS)).toArray()
-    ])
+      ])
       .then(([h, comidas, actividades, sesiones, medidas, habitos]) => {
+        clearTimeout(tarde)
         if (!vigente) return
+        setSinDato(false)
+        setError('')
         const t = totales(comidas.flatMap(c => c.items || []))
         const kmBici = actividades
           .filter(a => a.tipo === 'bicicleta')
@@ -63,6 +70,9 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
             seriesHechas: series,
             seriesTotales: series,
             descanso: !!h?.descansoEntreno,
+            checkinHecho,
+            enCurso: typeof enCurso === 'boolean' ? enCurso : undefined,
+            hora: new Date().getHours() + new Date().getMinutes() / 60,
             pesoKg: ultima(medidas)?.peso,
             comidas,
             metas: {
@@ -74,11 +84,17 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
           })
         )
       })
-      .catch(() => vigente && setError('No se pudo leer tu día. Recargá la app e intentá de nuevo.'))
+      .catch(e => {
+        clearTimeout(tarde)
+        if (!vigente) return
+        setSinDato(true)
+        setError('No pude leer tu día: ' + (e?.message || e))
+      })
     return () => {
       vigente = false
+      clearTimeout(tarde)
     }
-  }, [refresco]) // se relee al sumar agua, registrar sueño o abrir/cerrar «Actividad y cuerpo» (pasos y peso al día)
+  }, [refresco, checkinHecho, enCurso]) // se relee al sumar agua, registrar sueño o abrir/cerrar «Actividad y cuerpo» (pasos y peso al día)
   // Festejo de la meta de pasos (antes vivía en la tesela): cruzarla mientras Hoy está abierto suena una vez.
   const popPasos = useMeta('pasos', dia?.canales?.actividad?.valor ?? null, metaPasos)
   if (error)
@@ -89,11 +105,13 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
     )
   if (!dia)
     return (
-      <section className="inst" aria-busy="true">
-        <p className="mu">Leyendo tu día…</p>
+      <section className="inst" aria-busy={!sinDato}>
+        <p className="mu">{sinDato ? 'Todavía no pude leer tu día.' : 'Leyendo tu día…'}</p>
       </section>
     )
   const paso = siguientePaso(dia)
+  // Vacío = ningún canal con valor (mismo predicado que pintan los canales).
+  const sinDatos = Object.values(dia.canales || {}).filter(Boolean).every(c => !c.valor)
   const acciones = {actividad: onActividad, comida: onComidas, agua: onAgua, sueno: onSueno, entreno: onEntreno}
   return (
     <section className="inst" aria-label="Instrumento de hoy">
@@ -104,7 +122,16 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
           <small>/100 · meta {META_LECTURA}</small>
         </b>
       </div>
-      <p className="inst-paso">{paso.texto}</p>
+      {!sinDato && !sinDatoHoy && (dia.checkinHecho === undefined || dia.enCurso === undefined) ? (
+        <p className="inst-paso inst-paso-reserva" aria-hidden="true" />
+      ) : paso.canal === 'checkin' && onCheckin ? (
+        <button type="button" className="inst-paso inst-paso-btn" onClick={onCheckin}>
+          {paso.texto}
+        </button>
+      ) : (
+        <p className="inst-paso">{paso.texto}</p>
+      )}
+      {sinDatos && <p className="mu inst-vacio">Sin datos de hoy</p>}
       <div className="inst-accesos">
         <button type="button" className="inst-acceso sec" onClick={onActividad}>
           Caminata

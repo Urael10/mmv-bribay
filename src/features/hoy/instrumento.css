@@ -4,6 +4,7 @@
 .inst-lectura { font-size: 40px; line-height: 1; }
 .inst-lectura small { font-size: 14px; color: var(--tx-2); margin-left: 6px; }
 .inst-paso { margin: 0; font-size: 16px; }
+.inst-paso-reserva { min-height: 44px; }
 .inst-accesos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
 .inst-acceso { min-height: 52px; font-size: 16px; background: var(--ac); color: var(--on-ac); border: 0; border-radius: var(--r-ctl); box-shadow: var(--sombra-glow-ac); }
 .inst-filas { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -22,10 +23,12 @@
    Especificidad mayor que styles.css a propósito (este archivo se importa antes). */
 .plano .bento.hoy > .inst { grid-column: 1 / -1; }
 @media (min-width: 840px) {
+  /* Orden del DOM: panel, slot, Preparación, nota. Sin grid-row fijo en
+     Preparación/nota: una fila explícita vieja invertía el orden. */
   .plano .bento.hoy > .inst { grid-column: 1 / -1; grid-row: 1; }
-  .plano .bento.hoy > .prep, .plano .bento.hoy > .vacio { grid-column: 1 / -1; grid-row: 2; }
-  .plano .bento.hoy > .hoy-cta { grid-column: 1 / -1; grid-row: 3; }
-  .plano .bento.hoy > .nota { grid-column: 1 / -1; grid-row: 4; }
+  .plano .bento.hoy > .hoy-slot { grid-column: 1 / -1; grid-row: 2; }
+  .plano .bento.hoy > .prep, .plano .bento.hoy > .vacio,
+  .plano .bento.hoy > .pleg, .plano .bento.hoy > .nota { grid-column: 1 / -1; grid-row: auto; }
 }
 
 /* Pase premium 2026-12-17: check-in, sueño y plegables con acabado Instrumento */
@@ -37,3 +40,35 @@
 .checkin .escala button { font-family: var(--font-data); font-weight: 700; border-radius: 10px; min-height: 48px; background: var(--sf-2); border: 1px solid var(--bd-sutil); }
 .checkin .escala button.on { background: var(--ac); color: var(--on-ac); border-color: var(--ac); box-shadow: var(--sombra-glow-ac); }
 .ck-ext { font-size: 12px; color: var(--tx-3); }
+
+/* Limpiar Hoy (v3): vacío con señal, foto compacta, Preparación plegada */
+/* Tick de meta (último segmento): contorno con el token de acento de cada tema
+   —lima en oscuro, verde oscuro en claro— visible aunque el canal esté vacío.
+   Contraste ≥3:1 contra --sf en ambos temas (verificado al implementar). */
+.inst .canal i:last-child { outline: 2px solid var(--ac); outline-offset: 1px; }
+.inst-vacio { margin: 0; font-size: 13px; }
+.hoy-continuar, .hoy-foto-fila, .prep-fila { grid-column: 1 / -1; }
+.hoy-continuar .cta { width: 100%; min-height: 60px; }
+.hoy-foto { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 48px; padding: var(--sp-2) var(--sp-4); background: var(--sf-2); color: var(--tx); border: 1px solid var(--bd-sutil); border-radius: var(--r-ctl); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.hoy-foto:focus-visible, .prep-fila:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+/* Preparación sin datos: fila entera botón, sin chevron */
+.prep-fila { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); width: 100%; min-height: 56px; padding: var(--sp-4); background: var(--sf-grad); border: 1px solid var(--bd-sutil); border-radius: var(--r-card); color: var(--tx); font: inherit; text-align: left; cursor: pointer; }
+.prep-fila .prep-ir { color: var(--ac); font-weight: 700; margin-top: var(--sp-1); }
+.inst-paso-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+
+/* A′ v2: hidden gana siempre, slot único con altura reservada, scroll amable */
+[hidden] { display: none !important; }
+.hoy-slot { grid-column: 1 / -1; min-height: 60px; display: flex; flex-direction: column; gap: var(--sp-2); }
+.prep-esqueleto { grid-column: 1 / -1; min-height: 56px; }
+/* Continuar dentro del slot: el gap del slot manda, sin margen doble de .cta */
+.hoy-slot .hoy-continuar-btn { margin-bottom: 0; }
+/* Resumen plegable a 320 px: sin truncar avisos; baja de línea si no entra. */
+.pleg .pleg-b { flex-wrap: wrap; }
+@media (max-width: 380px) {
+  .pleg .pleg-r { order: 3; flex: 1 1 100%; width: 100%; text-align: left; }
+  .pleg .pleg-b .vacio-ch { margin-left: auto; }
+}
+.hoy-slot .hoy-continuar-btn, .hoy-slot .hoy-foto { flex: 1; min-height: 60px; }
+.hoy-nota { grid-column: 1 / -1; }
+#hoy-checkin, #hoy-agua, #hoy-sueno, #hoy-sueno-reg { scroll-margin-top: 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

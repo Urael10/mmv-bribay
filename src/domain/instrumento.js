@@ -76,6 +76,11 @@ export function diaInstrumento(d = {}) {
     canales,
     // La cena solo está hecha si algo se registró como cena.
     cenaHecha: (d.comidas || []).some(c => String(c?.momento || '').toLowerCase() === 'cena'),
+    // Firma explícita A′ v3: {checkinHecho, enCurso, hora}. undefined en cualquiera = cargando/no sé:
+    // siguientePaso no lo supone y mantiene el comportamiento anterior.
+    checkinHecho: typeof d.checkinHecho === 'boolean' ? d.checkinHecho : undefined,
+    enCurso: typeof d.enCurso === 'boolean' ? d.enCurso : undefined,
+    hora: Number.isFinite(d.hora) ? d.hora : undefined,
     pesoKg: num(d.pesoKg) || null
   }
 }
@@ -111,8 +116,16 @@ export function serieInstrumento(dias = [], fecha) {
 
 // Siguiente paso: el canal incluido más flojo manda, en llano y accionable.
 // Sin datos o con todo en meta, lo dice sin inventar urgencia.
-export function siguientePaso(dia) {
+export function siguientePaso(dia, ctx = {}) {
   if (!dia?.vigente || !dia.canales) return {canal: null, texto: 'El instrumento rige desde hoy: registrá tu día y acá aparece el siguiente paso.'}
+  // Limpiar Hoy (A′ v2): el check-in cerrado por defecto se apoya en este paso;
+  // si falta, manda antes que cualquier canal hasta las 21:00 hora local
+  // (desde las 21:00, canal más flojo) y nunca con una sesión en curso.
+  const checkinHecho = ctx.checkinHecho ?? dia.checkinHecho,
+    enCurso = ctx.enCurso ?? dia.enCurso,
+    hora = ctx.hora ?? dia.hora
+  if (checkinHecho === false && enCurso === false && (hora === undefined || hora < 21))
+    return {canal: 'checkin', texto: 'Siguiente paso: hacé el check-in de hoy (20 segundos).'}
   const nombres = {actividad: 'sumar pasos o una salida', comida: 'registrar la comida', agua: 'tomar agua', sueno: 'registrar el sueño', entreno: 'hacer las series de hoy'}
   const flojos = Object.entries(dia.canales).filter(([, c]) => c).sort((a, b) => a[1].puntos - b[1].puntos)
   if (!flojos.length) return {canal: null, texto: 'Sin canales hoy.'}
