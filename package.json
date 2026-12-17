@@ -20,20 +20,20 @@
   "@capacitor/local-notifications": "^8.3.1",
   "@capacitor/share": "^8.0.3",
   "@capgo/background-geolocation": "8.6.5",
-  "@fontsource/bebas-neue": "^5.3.0",
-  "@fontsource/chakra-petch": "^5.3.0",
-  "@fontsource/inter": "^5.3.0",
-  "barcode-detector": "^3.2.3",
+  "@fontsource/bebas-neue": "^5.3.1",
+  "@fontsource/chakra-petch": "^5.3.1",
+  "@fontsource/inter": "^5.3.2",
+  "barcode-detector": "^3.2.6",
   "dexie": "^4.4.7",
   "react": "^19.3.1",
   "react-dom": "^19.3.1"
  },
  "devDependencies": {
   "@capacitor/cli": "^8.6.0",
-  "@vitejs/plugin-react": "^6.1.2",
-  "fake-indexeddb": "^6.2.7",
+  "@vitejs/plugin-react": "^6.3.1",
+  "fake-indexeddb": "^6.2.9",
   "typescript": "^7.0.2",
-  "vite": "^8.3.5"
+  "vite": "^8.4.2"
  },
  "entrega": "51",
  "engines": {
