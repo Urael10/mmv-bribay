@@ -108,3 +108,17 @@ export function serieInstrumento(dias = [], fecha) {
     promedio
   }
 }
+
+// Siguiente paso: el canal incluido más flojo manda, en llano y accionable.
+// Sin datos o con todo en meta, lo dice sin inventar urgencia.
+export function siguientePaso(dia) {
+  if (!dia?.vigente || !dia.canales) return {canal: null, texto: 'El instrumento rige desde hoy: registrá tu día y acá aparece el siguiente paso.'}
+  const nombres = {actividad: 'sumar pasos o una salida', comida: 'registrar la comida', agua: 'tomar agua', sueno: 'registrar el sueño', entreno: 'hacer las series de hoy'}
+  const flojos = Object.entries(dia.canales).filter(([, c]) => c).sort((a, b) => a[1].puntos - b[1].puntos)
+  if (!flojos.length) return {canal: null, texto: 'Sin canales hoy.'}
+  const [canal, c] = flojos[0]
+  if (c.puntos >= META_LECTURA) return {canal: null, texto: 'Día en meta. Nada urgente: seguí así.'}
+  if (canal === 'comida' && !dia.cenaHecha && c.puntos > 0)
+    return {canal, texto: 'Siguiente paso: registrar la cena.'}
+  return {canal, texto: `Siguiente paso: ${nombres[canal]} (${c.puntos} de 100).`}
+}

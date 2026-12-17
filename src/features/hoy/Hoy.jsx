@@ -18,6 +18,7 @@ import RegistroSueno from '../sueno/RegistroSueno'
 import {habitualNoche, duracionHM, duracionCorta, OBJETIVO_SUENO_H, fraccionSueno} from '../../domain/sueno'
 import Icono from '../../ui/Icono'
 import NotaDelDia from './NotaDelDia'
+import PanelInstrumento from './PanelInstrumento'
 import useMeta from './useMeta'
 import {sentir, festejadaHoy} from '../../services/feedback'
 import {leerGasto} from '../../data/gasto'
@@ -261,6 +262,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
   }, [ckHecho])
   return (
     <div className="bento hoy">
+      <PanelInstrumento onActividad={() => setMasAb(true)} />
       <Preparacion
         h={h}
         onCheckin={() => abrirCk('hoy-checkin')}

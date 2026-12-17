@@ -13,6 +13,7 @@ import {atras} from './platform/atras'
 import {notificaciones} from './platform/notificaciones'
 import {destinoDeAviso} from './domain/recordatorios'
 import {accionAtras, OVERLAYS_QUE_BLOQUEAN} from './domain/navegacion'
+import AvisoGrabacion from './features/actividad/AvisoGrabacion'
 
 const TABS = [
   ['hoy', 'Hoy', 'hoy'],
@@ -151,6 +152,7 @@ export default function App() {
         </div>
       )}
       </div>
+      <AvisoGrabacion onVolver={() => ir('hoy')} />
       {tab !== 'entreno' && <BarraReloj onAbrir={() => ir('entreno')} />}
       <main className={tab === 'hoy' || tab === 'entreno' || tab === 'comidas' || tab === 'progreso' ? 'plano' : undefined}>
         <div hidden={tab !== 'hoy'}>
