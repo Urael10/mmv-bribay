@@ -7,7 +7,33 @@
 .inst-accesos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
 .inst-acceso { min-height: 52px; font-size: 16px; background: var(--ac); color: var(--on-ac); border: 0; border-radius: var(--r-ctl); box-shadow: var(--sombra-glow-ac); }
 .inst-filas { display: flex; flex-direction: column; gap: var(--sp-2); }
-.inst-fila { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); font-size: 14px; min-width: 0; }
+.inst-fila { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); font-size: 14px; min-width: 0; width: 100%; min-height: 44px; padding: var(--sp-2); background: transparent; border: 0; border-radius: var(--r-ctl); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.inst-fila:hover, .inst-fila:active { background: var(--sf-2); }
+.inst-fila:focus-visible, .inst-peso:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.inst-fila.pop { animation: inst-pop 600ms ease; }
+@keyframes inst-pop { 40% { transform: scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { .inst-fila.pop { animation: none; } }
 .inst-fila b { white-space: nowrap; }
-.inst-peso { margin: 0; font-size: 12px; }
+.inst-peso { margin: 0; font-size: 12px; min-height: 44px; padding: var(--sp-2); background: transparent; border: 0; border-radius: var(--r-ctl); font: inherit; text-align: left; cursor: pointer; }
+.inst-peso:hover, .inst-peso:active { background: var(--sf-2); }
 .inst-grabando { background: var(--ac); color: var(--on-ac); box-shadow: var(--sombra-glow-ac); }
+/* Primer bloque de Hoy: el panel manda también en la grilla ancha, donde Preparación
+   y el CTA tenían fila explícita y empujaban el panel debajo del primer pliegue.
+   Especificidad mayor que styles.css a propósito (este archivo se importa antes). */
+.plano .bento.hoy > .inst { grid-column: 1 / -1; }
+@media (min-width: 840px) {
+  .plano .bento.hoy > .inst { grid-column: 1 / -1; grid-row: 1; }
+  .plano .bento.hoy > .prep, .plano .bento.hoy > .vacio { grid-column: 1 / -1; grid-row: 2; }
+  .plano .bento.hoy > .hoy-cta { grid-column: 1 / -1; grid-row: 3; }
+  .plano .bento.hoy > .nota { grid-column: 1 / -1; grid-row: 4; }
+}
+
+/* Pase premium 2026-12-17: check-in, sueño y plegables con acabado Instrumento */
+.pleg-b { background: var(--sf-grad); border: 1px solid var(--bd-sutil); border-radius: var(--r-card); min-height: 60px; padding: var(--sp-4) var(--sp-5); }
+.pleg-b b { font-weight: 800; letter-spacing: -0.01em; }
+.checkin .ck { gap: var(--sp-3); margin-bottom: var(--sp-3); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--ln); }
+.checkin .ck:last-of-type { border-bottom: 0; }
+.checkin .ck-n { font-weight: 600; font-size: 14px; }
+.checkin .escala button { font-family: var(--font-data); font-weight: 700; border-radius: 10px; min-height: 48px; background: var(--sf-2); border: 1px solid var(--bd-sutil); }
+.checkin .escala button.on { background: var(--ac); color: var(--on-ac); border-color: var(--ac); box-shadow: var(--sombra-glow-ac); }
+.ck-ext { font-size: 12px; color: var(--tx-3); }

@@ -62,11 +62,10 @@ test('Hoy: resúmenes cortos de los plegables y sin corte con «…»', () => {
   assert.match(b, /\.pleg-r \{[^}]*white-space: normal/)
 })
 
-test('anillos: pista visible (≥ 3:1 sobre el fondo) e ícono en comida, agua y pasos', () => {
+test('anillos: pista visible (≥ 3:1 sobre el fondo) e ícono en comida; Hoy sin teselas ni íconos de anillo', () => {
   assert.ok(contraste(token('pista'), token('bg')) >= 3, 'contraste de --pista')
   assert.match(leer('src/styles.css'), /\.anillo-pista \{\s*stroke: var\(--pista\)/)
-  assert.match(leer('src/features/hoy/Hoy.jsx'), /<Icono n="gota"/)
-  assert.match(leer('src/features/hoy/Hoy.jsx'), /<Icono n="pasos"/)
+  assert.doesNotMatch(leer('src/features/hoy/Hoy.jsx'), /<Icono n="(gota|pasos|luna|balanza)"/)
   assert.match(leer('src/features/comidas/FilaAlimentacion.jsx'), /<Icono n="cubiertos"/)
   const ico = leer('src/ui/Icono.jsx')
   for (const n of ['gota', 'cubiertos', 'pasos']) assert.match(ico, new RegExp(`^  ${n}:`, 'm'))

@@ -36,13 +36,10 @@ test('Anillo es decorativo y se dibuja con SVG, sin librerías', () => {
   assert.match(a, /pathLength="100"/)
   assert.doesNotMatch(a, /^import .* from '(?!\.\.\/domain\/anillo)/m)
 })
-test('Hoy, Preparación y Comida usan el anillo; Peso no', () => {
+test('Preparación y Comida usan el anillo; Hoy ya no (panel segmentado, sin teselas)', () => {
   assert.match(leer('src/features/coach/Preparacion.jsx'), /<Anillo[\s\S]*meta=\{100\}/)
   assert.match(leer('src/features/comidas/FilaAlimentacion.jsx'), /<Anillo( tam=\{40\})? valor=\{t\.kcal\}/)
-  const h = leer('src/features/hoy/Hoy.jsx')
-  assert.match(h, /<Anillo( tam=\{40\})? valor=\{h\.agua\}/)
-  const peso = h.slice(h.indexOf('function TeselaPeso'), h.indexOf('export default function Hoy'))
-  assert.doesNotMatch(peso, /Anillo/)
+  assert.doesNotMatch(leer('src/features/hoy/Hoy.jsx'), /Anillo|Tesela/)
 })
 test('los colores del anillo salen de tokens y el bloque no mete colores sueltos', () => {
   const css = leer('src/styles.css'),

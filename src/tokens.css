@@ -1,3 +1,5 @@
+/* Fuentes locales OFL incrustadas en src/fuentes.css (Archivo + IBM Plex Mono, subset español).
+   Licencias en public/fonts/OFL-*.txt. Sin CDN; CSP font-src 'self' data:. */
 /* MMV · tokens «Instrumento» (M0, 2026-12-17): grafito, lima de señal, ámbar de alerta.
    Único lugar donde se escriben colores. Los componentes y styles.css usan solo var(--…).
    Excepción: index.html y manifest.webmanifest repiten --bg (theme-color); una prueba vigila que coincidan.
@@ -8,6 +10,8 @@
   /* Superficies */
   --bg: #111417; /* fondo de la app y de los campos */
   --sf: #1a1e23; /* tarjetas */
+  --sf-grad: linear-gradient(165deg, #20262d 0%, #161a1f 55%, #13171c 100%); /* profundidad premium */
+  --glow-bg: radial-gradient(120% 60% at 50% -10%, rgba(184,255,0,0.07), transparent 60%);
   --sf-2: #242a31; /* chips, botones deshabilitados, estados */
 
   /* Líneas */
@@ -72,16 +76,16 @@
 
   /* Forma, espacio y elevación (Entrega 30): el único lugar donde se escriben radios, espacios y sombras.
      La sombra es una elevación sutil que reemplaza al borde de las tarjetas. */
-  --r-card: 10px; /* tarjetas grandes (preparación, secciones) */
-  --r-tile: 8px; /* teselas y filas plegables */
-  --r-ctl: 8px; /* botones grandes */
+  --r-card: 16px; /* tarjetas grandes (preparación, secciones) */
+  --r-tile: 12px; /* teselas y filas plegables */
+  --r-ctl: 12px; /* botones grandes */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
   --sp-4: 16px;
   --sp-5: 24px;
   --sp-6: 32px;
-  --sombra-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.22);
+  --sombra-1: inset 0 1px 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.4), 0 12px 32px rgba(0,0,0,0.28);
   --ancho-app: 520px; /* ancho máximo de la app en el celular */
 
   /* Movimiento y micro-interacciones (Fase 0 · Sistema reactivo) */
@@ -113,9 +117,7 @@
   --r-pill: 9999px;
   --r-sm: 6px;
   --r-md: 8px;
-  /* Tipografía Instrumento: Archivo texto, IBM Plex Mono datos. Archivos locales
-     pendientes de subset woff2 + licencia OFL (≤120 KB); hasta entonces, stacks
-     con fallback del sistema, sin CDN. */
+  /* Tipografía Instrumento: Archivo texto, IBM Plex Mono datos, locales OFL. */
   --font-text: 'Archivo', system-ui, sans-serif;
   --font-data: 'IBM Plex Mono', ui-monospace, monospace;
   --fs-12: 12px;
@@ -132,6 +134,8 @@
   color-scheme: light;
   --bg: #f4f3ee;
   --sf: #ffffff;
+  --sf-grad: linear-gradient(165deg, #ffffff 0%, #f7f6f1 100%);
+  --glow-bg: radial-gradient(120% 60% at 50% -10%, rgba(63,115,0,0.08), transparent 60%);
   --sf-2: #e9e7df;
   --sf-subtle: #efede6;
   --sf-hover: #f0eee7;

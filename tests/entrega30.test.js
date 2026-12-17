@@ -30,12 +30,15 @@ test('las tarjetas ya no llevan borde: elevación con token', () => {
   assert.match(base, /border-radius:\s*var\(--r-card\)/)
   assert.match(css, /max-width:\s*var\(--ancho-app\)/)
 })
-test('Hoy: orden A (preparación, botón, teselas, check-in, actividad y cuerpo)', () => {
-  const orden = ['<Preparacion', 'EMPEZAR ENTRENO', '<AvisoDescarga', 'className="teselas"', 'id="hoy-checkin"', 'id="hoy-mas"']
+test('Hoy: el panel Instrumento es el primer bloque (después preparación, botón, agua, check-in, actividad)', () => {
+  const orden = ['<PanelInstrumento', '<Preparacion', 'EMPEZAR ENTRENO', '<AvisoDescarga', 'id="hoy-agua"', 'id="hoy-checkin"', 'id="hoy-mas"']
   const pos = orden.map(t => hoy.indexOf(t))
   assert.ok(pos.every(p => p > 0), JSON.stringify(pos))
   assert.deepEqual([...pos].sort((a, b) => a - b), pos)
-  assert.match(hoy, /<FilaAlimentacion onAbrir=\{onComidas\}/)
+  assert.doesNotMatch(hoy, /className="teselas"|Tesela|FilaAlimentacion/)
+  // las filas del panel hacen lo que hacían las teselas
+  for (const t of ['onComidas={onComidas}', "onSueno={() => abrirCk('hoy-sueno-reg')}", 'onEntreno={onEmpezar}', 'setAguaAb(true)'])
+    assert.ok(hoy.includes(t), t)
 })
 test('Hoy: el check-in se abre solo si no está hecho y el contenido plegado sigue montado', () => {
   assert.match(hoy, /setCkAb\(!checkinHecho\(x\)\)/)
@@ -49,7 +52,7 @@ test('Hoy: el agua conserva todos sus controles en el detalle', () => {
     assert.ok(hoy.includes(t), t)
 })
 test('carga diferida: Hoy sigue sin importar pantallas pesadas', () => {
-  assert.match(hoy, /from '\.\.\/comidas\/FilaAlimentacion'/)
+  assert.doesNotMatch(hoy, /FilaAlimentacion/)
   assert.match(hoy, /from '\.\.\/coach\/Preparacion'/)
   assert.match(hoy, /from '\.\.\/progreso\/AvisoDescarga'/)
   assert.doesNotMatch(hoy, /comidas\/Comidas|coach\/Coach|progreso\/Progreso|progreso\/Pilares|entreno\/Entreno|rutas\/Rutas|import\(/)

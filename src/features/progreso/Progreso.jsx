@@ -7,7 +7,7 @@ import Pantalla from '../../ui/Pantalla'
 import {nombreEjercicio} from '../../domain/formato'
 import {claseVariacion} from '../../domain/variacion'
 import {VistaCuerpo} from '../cuerpo/Cuerpo'
-import {VistaPilares, VistaTests} from './Pilares'
+import {VistaTests} from './Pilares'
 import {
   PATRONES,
   patron,
@@ -413,8 +413,8 @@ function Records({reg, ej, recargar}) {
   )
 }
 
+// Sin pestaña «Pilares»: duplicaba la comparación del panel Instrumento de arriba (Pilares.jsx sigue para Tests).
 export const PESTANAS = [
-  ['pilares', 'Pilares'],
   ['semana', 'Semana'],
   ['historial', 'Historial'],
   ['rutas', 'Rutas'],
@@ -426,7 +426,7 @@ export const PESTANAS = [
 
 export default function Progreso({subInicial}) {
   const [d, setD] = useState(null),
-    [sub, setSub] = useState(PESTANAS.some(([k]) => k === subInicial) ? subInicial : 'pilares')
+    [sub, setSub] = useState(PESTANAS.some(([k]) => k === subInicial) ? subInicial : 'semana')
   const cargar = async () =>
     setD({
       ses: await db.sesiones.orderBy('fecha').toArray(),
@@ -456,7 +456,6 @@ export default function Progreso({subInicial}) {
         valor={sub}
         onCambio={setSub}
       />
-      {sub === 'pilares' && <VistaPilares />}
       {sub === 'tests' && <VistaTests />}
       {sub === 'semana' && <Semana reg={d.reg} manual={manual} ses={d.ses} />}
       {sub === 'historial' && (

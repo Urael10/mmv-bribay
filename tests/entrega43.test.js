@@ -77,12 +77,12 @@ test('check-in · cada escala tiene palabras cortas para los extremos y conserva
   assert.doesNotMatch(leer('src/styles.css'), /\.ck-leyenda/)
 })
 
-test('Peso · el círculo con ícono ocupa el lugar del anillo (mismo tamaño y grosor)', () => {
-  const hoy = leer('src/features/hoy/Hoy.jsx')
-  assert.match(hoy, /className="anillo anillo-fijo"[\s\S]{0,120}<Icono n="balanza"/)
-  assert.match(leer('src/ui/Icono.jsx'), /balanza:/)
+test('Peso · botón del panel Instrumento que abre «Actividad y cuerpo» (sin tesela ni anillo fijo)', () => {
+  assert.doesNotMatch(leer('src/features/hoy/Hoy.jsx'), /anillo-fijo|TeselaPeso/)
+  const panel = leer('src/features/hoy/PanelInstrumento.jsx')
+  assert.match(panel, /className="mu inst-peso" onClick=\{onActividad\}/)
+  assert.match(panel, /Peso sin registrar/) // sin peso también hay acceso a cargarlo
   const css = leer('src/styles.css')
-  assert.match(css, /\.anillo-fijo \{[^}]*width: 44px;[^}]*height: 44px;[^}]*border: 4\.4px solid var\(--pista\)/s)
   assert.match(css, /\.anillo-pista,\s*\.anillo-arco \{[^}]*stroke-width: 3\.6;/s) // 3,6 de 36 sobre 44 px = 4,4 px
 })
 

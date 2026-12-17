@@ -1,29 +1,21 @@
 import {useState, useEffect, useRef} from 'react'
-import Anillo from '../../ui/Anillo'
-import {claseAnillo, textoAnillo} from '../../domain/anillo'
 import {db, hoy, cfg} from '../../data/db'
-import FilaAlimentacion from '../comidas/FilaAlimentacion'
 import Preparacion from '../coach/Preparacion'
 import {TarjetaCuerpo} from '../cuerpo/Cuerpo'
 import {CHECKIN, checkinHecho} from '../../domain/checkin'
 import {AvisoDescarga} from '../progreso/AvisoDescarga'
 import {videosPendientes, haySesionEnCurso} from '../../domain/entreno'
 import {sumaDias} from '../../domain/stats'
-import {ultima} from '../../domain/cuerpo'
-import {fmtVal} from '../../domain/formato'
 import {dejarFoto} from '../../services/pendiente'
 import ActividadFisica from '../actividad/ActividadFisica'
 import ModoSueno from '../sueno/ModoSueno'
 import RegistroSueno from '../sueno/RegistroSueno'
-import {habitualNoche, duracionHM, duracionCorta, OBJETIVO_SUENO_H, fraccionSueno} from '../../domain/sueno'
+import {habitualNoche, OBJETIVO_SUENO_H} from '../../domain/sueno'
 import Icono from '../../ui/Icono'
 import NotaDelDia from './NotaDelDia'
 import PanelInstrumento from './PanelInstrumento'
 import useMeta from './useMeta'
 import {sentir, festejadaHoy} from '../../services/feedback'
-import {leerGasto} from '../../data/gasto'
-import {gastoDia, textoKcal} from '../../domain/gasto'
-import {parsearMeta, promedioPasos, metaEfectiva, textoMetaPasos, PROMEDIO_DIAS} from '../../domain/metaPasos'
 
 // Fila plegable de Hoy (Entrega 30). El contenido queda montado aunque esté cerrado (solo se oculta),
 // así una ruta o un formulario a medias no se pierden al plegar.
@@ -45,107 +37,6 @@ function Pleg({id, titulo, resumen, abierto, onCambio, children}) {
         {children}
       </div>
     </div>
-  )
-}
-
-// Pasos: anillo contra tu meta (o tu promedio de 28 días). Al tocarla se abre «Actividad y cuerpo», donde está el conteo.
-// Lee los pasos de la base cada vez que se abre o se cierra ese plegable, así se pone al día después de contar.
-function TeselaPasos({abierto, onAbrir}) {
-  const [d, setD] = useState(null),
-    [gasto, setGasto] = useState(null)
-  useEffect(() => {
-    let vigente = true
-    const f = hoy()
-    // Entrega 43: gasto estimado del día (entreno + actividades + rutas), solo si hay peso registrado
-    leerGasto(f, f)
-      .then(x => vigente && setGasto(gastoDia({fecha: f, ...x})))
-      .catch(() => vigente && setGasto(null))
-    db.habitos
-      .where('fecha')
-      .aboveOrEqual(sumaDias(f, -PROMEDIO_DIAS))
-      .toArray()
-      .then(hs => {
-        if (!vigente) return
-        const fila = hs.find(x => x.fecha === f)
-        setD({pasos: +fila?.pasos > 0 ? +fila.pasos : 0, promedio: promedioPasos(hs, f)})
-      })
-      .catch(() => vigente && setD({pasos: 0, promedio: null}))
-    return () => {
-      vigente = false
-    }
-  }, [abierto])
-  const ef = metaEfectiva({meta: parsearMeta(cfg('metapasos', '')).meta, promedio: d?.promedio ?? null})
-  const pop = useMeta('pasos', d ? d.pasos : null, ef.valor)
-  if (!d) return null
-  return (
-    <button
-      type="button"
-      className="tesela m-pasos"
-      onClick={onAbrir}
-      aria-label={
-        (ef.valor ? textoAnillo('Pasos', d.pasos, ef.valor) : `Pasos: ${d.pasos}`) +
-        (gasto?.kcal > 0 ? `. Gasto en actividad ${textoKcal(gasto.kcal)}` : '') +
-        ': abrir conteo'
-      }
-    >
-      <Anillo tam={40} valor={d.pasos} meta={ef.valor} clase={claseAnillo(d.pasos, ef.valor) + (pop ? ' pop' : '')}>
-        <Icono n="pasos" tam={20} />
-      </Anillo>
-      <span className="eti">Pasos</span>
-      <b className="mono tesela-v">{d.pasos ? d.pasos.toLocaleString('es-AR') : '—'}</b>
-      <small className="mu">{d.pasos || ef.valor ? textoMetaPasos(ef) : 'tocá para contar'}</small>
-      {gasto?.kcal > 0 && <small className="mu tesela-p">Actividad {textoKcal(gasto.kcal)}</small>}
-    </button>
-  )
-}
-
-// Sueño: horas del día contra una referencia de 8 h, con la calidad. Al tocarla se abre el check-in en el bloque de sueño.
-function TeselaSueno({h, cargado, onAbrir}) {
-  const horas = +String(h.sueno ?? '').replace(',', '.') > 0 ? +String(h.sueno).replace(',', '.') : 0,
-    cal = +h.calidad >= 1 ? +h.calidad : null,
-    pop = useMeta('sueno', cargado ? horas : null, OBJETIVO_SUENO_H)
-  return (
-    <button
-      type="button"
-      className="tesela m-sueno"
-      onClick={onAbrir}
-      aria-label={
-        horas
-          ? `Sueño: ${duracionHM(horas)} de ${OBJETIVO_SUENO_H} h (${Math.round(fraccionSueno(horas) * 100)} %)${cal ? `, calidad ${cal} de 5` : ''}: abrir el registro`
-          : 'Sueño: sin registrar. Abrir el registro'
-      }
-    >
-      <Anillo tam={40} valor={horas} meta={OBJETIVO_SUENO_H} clase={claseAnillo(horas, OBJETIVO_SUENO_H) + (pop ? ' pop' : '')}>
-        <Icono n="luna" tam={20} />
-      </Anillo>
-      <span className="eti">Sueño</span>
-      <b className="mono tesela-v">{horas ? duracionCorta(horas) : '—'}</b>
-      <small className="mu">{horas ? `de ${OBJETIVO_SUENO_H} h${cal ? ` · calidad ${cal}/5` : ''}` : 'tocá para registrar'}</small>
-    </button>
-  )
-}
-
-// Peso: último valor registrado. Al tocarlo se abre «Actividad y cuerpo» para cargar uno nuevo.
-function TeselaPeso({onAbrir}) {
-  const [u, setU] = useState(undefined)
-  useEffect(() => {
-    db.medidas
-      .toArray()
-      .then(ms => setU(ultima(ms) ?? null))
-      .catch(() => setU(null))
-  }, [])
-  if (u === undefined) return null
-  const dias = u ? Math.round((Date.now() - new Date(u.fecha + 'T12:00:00')) / 864e5) : null
-  return (
-    <button type="button" className="tesela m-peso" onClick={onAbrir} aria-label="Peso: abrir Cuerpo">
-      {/* Entrega 42: sin meta no hay anillo, pero el círculo con el ícono ocupa el mismo lugar y alinea la fila con las otras */}
-      <span className="anillo anillo-fijo" aria-hidden="true">
-        <Icono n="balanza" tam={20} />
-      </span>
-      <span className="eti">Peso</span>
-      <b className="mono tesela-v">{u ? fmtVal(u.peso) : '—'}</b>
-      <small className="mu">{u ? `kg · ${dias <= 0 ? 'hoy' : `hace ${dias} d`}` : 'sin datos'}</small>
-    </button>
   )
 }
 
@@ -181,7 +72,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
       .toArray()
       .then(a => setVideos(videosPendientes(a, hoy())))
   }, [])
-  // «Preparación» sin datos y la tesela de Sueño piden el check-in: se abre, se trae a la vista el bloque pedido
+  // «Preparación» sin datos y la fila de Sueño del panel piden el check-in: se abre, se trae a la vista el bloque pedido
   // (el check-in entero o el registro de sueño) y se enfoca, sin animación con «reducir movimiento».
   const abrirCk = id => {
     setCkAb(true)
@@ -251,8 +142,10 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
     g({agua: Math.max(0, (+h.agua || 0) - ml), aguaLog: log.slice(0, -1)})
   }
   const resumenCk = checkinHecho(h) ? 'Hecho' : '20 segundos'
-  // Entrega 49: el agua festeja su meta (anillo y sonido); el check-in completo da un toque corto de «guardado».
-  const popAgua = useMeta('agua', cargado ? +h.agua || 0 : null, meta)
+  // Entrega 49: agua y sueño festejan su meta (sonido/vibración; el festejo de pasos vive en el panel,
+  // que es quien lee los pasos al día); el check-in completo da un toque corto de «guardado».
+  useMeta('agua', cargado ? +h.agua || 0 : null, meta)
+  useMeta('sueno', cargado ? +String(h.sueno ?? '').replace(',', '.') || 0 : null, OBJETIVO_SUENO_H)
   const ckHecho = cargado ? checkinHecho(h) : null,
     ckAntes = useRef(null)
   useEffect(() => {
@@ -262,7 +155,19 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
   }, [ckHecho])
   return (
     <div className="bento hoy">
-      <PanelInstrumento onActividad={() => setMasAb(true)} />
+      {/* Primer bloque de Hoy: el panel Instrumento manda; sus filas hacen lo que hacían las teselas */}
+      <PanelInstrumento
+        onActividad={() => setMasAb(true)}
+        onComidas={onComidas}
+        onAgua={() => {
+          setAguaAb(true)
+          setPedir(p => ({id: 'hoy-agua', n: p.n + 1}))
+        }}
+        aguaAbierta={aguaAb}
+        onSueno={() => abrirCk('hoy-sueno-reg')}
+        onEntreno={onEmpezar}
+        refresco={`${h.agua}|${h.sueno ?? ''}|${masAb}`}
+      />
       <Preparacion
         h={h}
         onCheckin={() => abrirCk('hoy-checkin')}
@@ -303,27 +208,6 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
       </div>
       <AvisoDescarga />
       <NotaDelDia />
-      <div className="teselas">
-        <FilaAlimentacion onAbrir={onComidas} />
-        <button
-          type="button"
-          className="tesela m-agua"
-          aria-expanded={aguaAb}
-          aria-controls="hoy-agua"
-          aria-label={textoAnillo('Agua', h.agua, meta, 'ml')}
-          onClick={() => setAguaAb(v => !v)}
-        >
-          <Anillo tam={40} valor={h.agua} meta={meta} clase={claseAnillo(h.agua, meta) + (popAgua ? ' pop' : '')}>
-            <Icono n="gota" tam={20} />
-          </Anillo>
-          <span className="eti">Agua</span>
-          <b className="mono tesela-v">{fmtVal(h.agua, {dec: 0})}</b>
-          <small className="mu">de {meta} ml</small>
-        </button>
-        <TeselaSueno h={h} cargado={cargado} onAbrir={() => abrirCk('hoy-sueno-reg')} />
-        <TeselaPasos abierto={masAb} onAbrir={() => setMasAb(true)} />
-        <TeselaPeso onAbrir={() => setMasAb(true)} />
-      </div>
       {aguaAb && (
         <section id="hoy-agua">
           <h3>Hidratación</h3>

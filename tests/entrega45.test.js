@@ -5,31 +5,27 @@ import {readFileSync} from 'node:fs'
 
 const leer = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 const css = leer('src/styles.css')
-const bloque = css.slice(css.indexOf('Entrega 44: Hoy en rejilla'))
 
-test('el bloque de la rejilla existe y usa solo tokens (sin colores sueltos)', () => {
-  assert.ok(bloque.length > 400)
-  assert.doesNotMatch(bloque, /#[0-9a-fA-F]{3,8}\b|rgba?\(/)
-  for (const t of ['--sf', '--sombra-1', '--r-tile', '--sp-3', '--sf-2']) assert.ok(bloque.includes(`var(${t})`), t)
+// Pase premium: la rejilla de teselas se retiró; Hoy abre con el panel Instrumento y sus filas-botón.
+test('instrumento.css usa solo tokens (sin colores sueltos) y las filas son botones de 44 px', () => {
+  const inst = leer('src/features/hoy/instrumento.css')
+  assert.doesNotMatch(inst, /#[0-9a-fA-F]{3,8}\b|rgba?\(/)
+  for (const t of ['--sf', '--sf-2', '--r-ctl', '--sp-2', '--ac']) assert.ok(inst.includes(`var(${t})`), t)
+  assert.match(inst, /\.inst-fila \{[^}]*min-height: 44px/)
+  assert.match(inst, /\.inst-fila:hover[^}]*var\(--sf-2\)/)
 })
-test('las teselas de Hoy van en dos columnas y Peso ocupa todo el ancho', () => {
-  assert.match(bloque, /\.plano \.teselas \{[^}]*display: grid;[^}]*repeat\(2, minmax\(0, 1fr\)\)/)
-  assert.match(bloque, /\.tesela\.m-peso \{[^}]*grid-column: span 2/)
-})
-test('cada mosaico es una caja con columna de contenido; la lista de la propuesta A ya no está', () => {
-  assert.match(bloque, /\.plano \.teselas \.tesela \{[^}]*flex-direction: column[^}]*background: var\(--sf\)/)
-  assert.ok(!css.includes('propuesta A: lista'))
-  assert.doesNotMatch(css.slice(css.indexOf('Entrega 43: color por métrica')), /\.plano \.tesela \{[^}]*grid-template-columns: 40px/)
-})
-test('el color por métrica de la v0.44.0 se mantiene', () => {
+test('Hoy sin teselas: el panel es el primer bloque y Peso es un botón del panel', () => {
   const h = leer('src/features/hoy/Hoy.jsx')
-  for (const m of ['m-agua', 'm-sueno', 'm-pasos', 'm-peso']) assert.ok(h.includes(m), m)
-  assert.ok(leer('src/features/comidas/FilaAlimentacion.jsx').includes('m-comida'))
-  assert.match(css, /\.plano \.tesela \.anillo:not\(\.ok\):not\(\.bajo\) \.anillo-arco/)
-  assert.match(leer('src/tokens.css'), /--m-peso:\s*#f0abfc/)
+  assert.doesNotMatch(h, /className="teselas"|Tesela|FilaAlimentacion/)
+  assert.ok(h.indexOf('<PanelInstrumento') < h.indexOf('<Preparacion'))
+  assert.match(leer('src/features/hoy/PanelInstrumento.jsx'), /className="mu inst-peso" onClick=\{onActividad\}/)
+  assert.ok(!css.includes('propuesta A: lista'))
 })
-test('el hover no deja el mosaico transparente (la regla de la lista plana ya no gana)', () => {
-  assert.match(bloque, /\.plano \.teselas \.tesela:hover:not\(:disabled\) \{[^}]*var\(--sf-2\)/)
+test('el color por métrica de la v0.44.0 se mantiene en tokens (Hoy ya no usa las clases de tesela)', () => {
+  const h = leer('src/features/hoy/Hoy.jsx')
+  for (const m of ['m-agua', 'm-sueno', 'm-pasos', 'm-peso']) assert.ok(!h.includes(m), m)
+  assert.ok(leer('src/features/comidas/FilaAlimentacion.jsx').includes('m-comida'))
+  assert.match(leer('src/tokens.css'), /--m-peso:/)
 })
 test('documentación y reglas fijas', () => {
   // Entrega 45: ya no se fija la versión actual acá (la fija entrega46.test.js); solo que la historia no se pierda.

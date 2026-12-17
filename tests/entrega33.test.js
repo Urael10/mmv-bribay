@@ -159,10 +159,10 @@ test('la lógica de conteo y de rutas no se tocó: ActividadFisica sigue llamand
     assert.ok(a.includes(f), f)
   assert.doesNotMatch(a, /from '\.\.\/\.\.\/domain\/rutas\.js'/)
 })
-test('Hoy: fila de Pasos con anillo, plegable «Dormir con alarma» y guardado sobre la fila de la base', () => {
+test('Hoy: la fila Actividad del panel abre «Actividad y cuerpo»; plegable «Dormir con alarma» y guardado sobre la fila de la base', () => {
   const h = leer('src/features/hoy/Hoy.jsx')
-  assert.match(h, /function TeselaPasos/)
-  assert.match(h, /<TeselaPasos abierto=\{masAb\}/)
+  assert.match(h, /<PanelInstrumento\s+onActividad=\{\(\) => setMasAb\(true\)\}/)
+  assert.match(leer('src/features/hoy/PanelInstrumento.jsx'), /useMeta\('pasos'/) // el festejo de pasos vive en el panel
   assert.match(h, /id="hoy-sueno"/)
   assert.match(h, /<ModoSueno previoDe=\{leerSueno\} onGuardar=\{guardarSueno\} \/>/) // entrega 36: suma del día
   assert.match(h, /db\.transaction\('rw', db\.habitos/) // no pisa los pasos con una copia vieja

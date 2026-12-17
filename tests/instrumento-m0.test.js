@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync, existsSync } from 'node:fs'
 
 const css = readFileSync(new URL('../src/tokens.css', import.meta.url), 'utf8')
 
@@ -34,11 +34,11 @@ const hex = (vars, nombre) => {
   return v
 }
 
-test('M0 Instrumento: identidad grafito/lima/ámbar y radios apenas redondeados', () => {
+test('M0 Instrumento: identidad grafito/lima/ámbar y radios premium', () => {
   assert.equal(oscuro['--ac'], '#b8ff00') // lima eléctrico = accionable/vivo
   assert.equal(claro['--ac'], '#3f7300') // lima eléctrica oscurecida hasta AA en claro
   assert.ok(oscuro['--warn'])
-  for (const r of ['--r-card', '--r-tile', '--r-ctl']) assert.ok(parseInt(oscuro[r]) <= 10, r)
+  for (const r of ['--r-card', '--r-tile', '--r-ctl']) assert.ok(parseInt(oscuro[r]) <= 16, r) // pase premium: radio suave, no píldora
   assert.match(oscuro['--font-text'], /Archivo/)
   assert.match(oscuro['--font-data'], /IBM Plex Mono/)
   assert.equal(oscuro['--fs-12'], '12px')
@@ -62,4 +62,18 @@ test('M0: theme-color y manifest coinciden con --bg', () => {
   const bg = oscuro['--bg'].toUpperCase()
   assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), new RegExp(bg, 'i'))
   assert.match(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'), new RegExp(bg, 'i'))
+})
+
+test('premium: fuentes locales OFL incrustadas sin CDN, subset ≤120 KB', () => {
+  const fuentes = readFileSync(new URL('../src/fuentes.css', import.meta.url), 'utf8')
+  const caras = [...fuentes.matchAll(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/g)]
+  assert.equal(caras.length, 5)
+  const total = caras.reduce((s, m) => s + Buffer.from(m[1], 'base64').length, 0)
+  assert.ok(total <= 120 * 1024, `fuentes ${total} bytes`)
+  for (const f of ['Archivo', 'IBM Plex Mono']) assert.match(fuentes, new RegExp(f))
+  assert.doesNotMatch(fuentes + css, /fonts\.googleapis|fonts\.gstatic/)
+  for (const lic of ['OFL-Archivo.txt', 'OFL-IBMPlexMono.txt'])
+    assert.match(readFileSync(new URL(`../public/fonts/${lic}`, import.meta.url), 'utf8'), /SIL Open Font License/)
+  const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
+  assert.doesNotMatch(styles, /'Inter'|'Bebas Neue'|'Chakra Petch'/) // fuentes viejas nunca cargadas
 })

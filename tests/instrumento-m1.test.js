@@ -23,7 +23,13 @@ test('M1: ninguna ruta del panel inicia grabación; los accesos solo navegan', (
   assert.doesNotMatch(panel, /motor|iniciar|sesionesGps|watchPosition/)
   assert.match(panel, /onClick=\{onActividad\}/)
   const hoy = leer('src/features/hoy/Hoy.jsx')
-  assert.match(hoy, /PanelInstrumento onActividad=\{\(\) => setMasAb\(true\)\}/)
+  assert.match(hoy, /<PanelInstrumento\s+onActividad=\{\(\) => setMasAb\(true\)\}/)
+  // pase premium: panel primero, sin teselas, y cada fila con la acción de su tesela
+  assert.ok(hoy.indexOf('<PanelInstrumento') < hoy.indexOf('<Preparacion'))
+  assert.doesNotMatch(hoy, /className="teselas"|Tesela/)
+  for (const t of ['onComidas={onComidas}', "onSueno={() => abrirCk('hoy-sueno-reg')}", 'onEntreno={onEmpezar}'])
+    assert.ok(hoy.includes(t), t)
+  assert.match(panel, /const acciones = \{actividad: onActividad, comida: onComidas, agua: onAgua, sueno: onSueno, entreno: onEntreno\}/)
 })
 
 test('M1: aviso de grabación vive en la raíz y solo lee estado', () => {

@@ -10,6 +10,7 @@ import '@fontsource/inter/latin-500.css'
 import '@fontsource/inter/latin-600.css'
 import App from './App.jsx'
 import {permiteServiceWorker} from './platform/plataforma.js'
+import './fuentes.css'
 import './tokens.css'
 import './styles.css'
 // M5 · tema Instrumento guardado (oscuro por defecto, claro opcional)

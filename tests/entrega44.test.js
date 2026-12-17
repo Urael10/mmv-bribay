@@ -190,9 +190,9 @@ test('colores por métrica: definidos, con contraste ≥ 3:1 sobre el fondo y di
   }
   assert.match(css, /--m-comida:\s*var\(--ac\)/)
 })
-test('cada fila de Hoy lleva la clase de su métrica y el CSS la usa sin colores sueltos', () => {
+test('Hoy ya no lleva clases de métrica de tesela y el CSS las usa sin colores sueltos', () => {
   const h = leer('src/features/hoy/Hoy.jsx')
-  for (const m of ['m-agua', 'm-sueno', 'm-pasos', 'm-peso']) assert.ok(h.includes(m), m)
+  for (const m of ['m-agua', 'm-sueno', 'm-pasos', 'm-peso']) assert.ok(!h.includes(m), m)
   assert.ok(leer('src/features/comidas/FilaAlimentacion.jsx').includes('m-comida'))
   const estilos = leer('src/styles.css'),
     b = estilos.slice(estilos.indexOf('Entrega 43:'))

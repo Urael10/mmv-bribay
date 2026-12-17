@@ -200,11 +200,12 @@ test('la base solo se toca desde src/data y src/features; el dominio no sabe de 
 })
 
 // ---------- Hoy y estilos ----------
-test('Hoy monta la nota entre el aviso y la rejilla, y la rejilla C sigue', () => {
+test('Hoy monta la nota entre el aviso y la hidratación, sin rejilla de teselas', () => {
   const h = leer('src/features/hoy/Hoy.jsx')
   assert.match(h, /import NotaDelDia from '\.\/NotaDelDia'/)
   assert.ok(h.indexOf('<AvisoDescarga />') < h.indexOf('<NotaDelDia />'))
-  assert.ok(h.indexOf('<NotaDelDia />') < h.indexOf('<div className="teselas">'))
+  assert.ok(h.indexOf('<NotaDelDia />') < h.indexOf('id="hoy-agua"'))
+  assert.doesNotMatch(h, /className="teselas"/)
   assert.doesNotMatch(leer('src/styles.css'), /propuesta A: lista/)
 })
 test('la franja es accesible: botón con aria-expanded y detalle oculto hasta abrirlo', () => {
