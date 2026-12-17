@@ -1,4 +1,4 @@
-/* MMV · tokens de diseño (v0.24.0, Propuesta 2; forma y elevación desde v0.31.0).
+/* MMV · tokens «Instrumento» (M0, 2026-12-17): grafito, lima de señal, ámbar de alerta.
    Único lugar donde se escriben colores. Los componentes y styles.css usan solo var(--…).
    Excepción: index.html y manifest.webmanifest repiten --bg (theme-color); una prueba vigila que coincidan.
    Reglas de uso y razones de contraste: DESIGN-TOKENS.md */
@@ -6,36 +6,36 @@
   color-scheme: dark;
 
   /* Superficies */
-  --bg: #0a0f14; /* fondo de la app y de los campos */
-  --sf: #121923; /* tarjetas */
-  --sf-2: #1a2431; /* chips, botones deshabilitados, estados */
+  --bg: #111417; /* fondo de la app y de los campos */
+  --sf: #1a1e23; /* tarjetas */
+  --sf-2: #242a31; /* chips, botones deshabilitados, estados */
 
   /* Líneas */
-  --ln: #1f2a37; /* separadores decorativos (no marcan nada tocable) */
-  --bd: #5f7083; /* borde de todo control tocable o campo (≥ 3:1) */
-  --pista: #506378; /* pista vacía de los anillos: visible con el anillo en 0 (≥ 3:1 sobre --bg) */
+  --ln: #2e353d; /* separadores decorativos (no marcan nada tocable) */
+  --bd: #828b95; /* borde de todo control tocable o campo (≥ 3:1) */
+  --pista: #767f89; /* pista vacía de los anillos: visible con el anillo en 0 (≥ 3:1 sobre --bg) */
 
   /* Texto */
-  --tx: #e6edf3; /* primario: títulos y valores (≥ 7:1) */
-  --tx-2: #a9b7c6; /* secundario: ayudas, unidades, etiquetas (≥ 4,5:1 también sobre el hero) */
-  --tx-3: #8d9aaa; /* placeholders (≥ 4,5:1 sobre --bg) */
-  --tx-dis: #6b7a8a; /* texto deshabilitado (exento de contraste, se lee igual) */
+  --tx: #f2f0e9; /* primario: títulos y valores (≥ 7:1) */
+  --tx-2: #c9cdd2; /* secundario: ayudas, unidades, etiquetas (≥ 4,5:1 también sobre el hero) */
+  --tx-3: #adb3ba; /* placeholders (≥ 4,5:1 sobre --bg) */
+  --tx-dis: #7d858f; /* texto deshabilitado (exento de contraste, se lee igual) */
   --mu: var(--tx-2); /* alias histórico: .mu y var(--mu) siguen funcionando */
 
-  /* Acción: cian = todo lo tocable. Nunca para texto informativo */
-  --ac: #22d3ee;
-  --on-ac: #041014; /* texto sobre relleno cian */
-  --ac-soft: rgba(34, 211, 238, 0.14); /* hover y selección suave */
-  --ac-press: rgba(34, 211, 238, 0.28); /* presionado */
+  /* Acción: lima de señal = todo lo tocable y lo vivo. Nunca para texto informativo */
+  --ac: #c8f04e;
+  --on-ac: #141a05; /* texto sobre relleno lima */
+  --ac-soft: rgba(200, 240, 78, 0.14); /* hover y selección suave */
+  --ac-press: rgba(200, 240, 78, 0.28); /* presionado */
 
-  /* Énfasis: lima = un único destacado por pantalla (CTA principal o dato clave) */
-  --pr: #c6f432;
-  --on-pr: #041014;
+  /* Énfasis: lima = accionable/vivo; un único destacado por pantalla */
+  --pr: #c8f04e;
+  --on-pr: #141a05;
 
   /* Estados (siempre con ícono o texto, nunca solo color) */
   --pos: #4ade80;
   --neg: #ff7a7a;
-  --warn: #ffb454;
+  --warn: #ffb02e;
   --warn-2: #ffcc66; /* lectura dudosa de la pizarra */
   --info: #8fb4ff;
 
@@ -44,10 +44,10 @@
   --dis-tx: var(--tx-dis);
 
   /* Tarjeta destacada (Alimentación de hoy) */
-  --hero-1: #0e4b57;
-  --hero-2: #0b2a35;
-  --hero-bd: #14697a;
-  --hero-tx: #b9dbe3;
+  --hero-1: #26301a;
+  --hero-2: #171d12;
+  --hero-bd: #67793a;
+  --hero-tx: #e6ecc9;
   --hero-ln: rgba(255, 255, 255, 0.14);
 
   /* Series de datos (macronutrientes). Siempre llevan etiqueta de texto al lado */
@@ -56,7 +56,7 @@
   --m-g: #c4a1ff;
 
   /* Color por métrica en Hoy (Entrega 43): arco del anillo e ícono. Nunca el valor ni el texto, y nunca verde/ámbar/rojo
-     (esos son estados). Comida sigue en cian; el cian del anillo es dato, no acción: la fila entera es la acción. */
+     (esos son estados). Comida sigue en lima; la lima del anillo es dato, no acción: la fila entera es la acción. */
   --m-comida: var(--ac);
   --m-agua: #5aa9ff;
   --m-sueno: #b8a4ff;
@@ -72,9 +72,9 @@
 
   /* Forma, espacio y elevación (Entrega 30): el único lugar donde se escriben radios, espacios y sombras.
      La sombra es una elevación sutil que reemplaza al borde de las tarjetas. */
-  --r-card: 24px; /* tarjetas grandes (preparación, secciones) */
-  --r-tile: 18px; /* teselas y filas plegables */
-  --r-ctl: 14px; /* botones grandes */
+  --r-card: 10px; /* tarjetas grandes (preparación, secciones) */
+  --r-tile: 8px; /* teselas y filas plegables */
+  --r-ctl: 8px; /* botones grandes */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -97,22 +97,70 @@
   /* Elevaciones refinadas y resplandores */
   --sombra-0: none;
   --sombra-2: 0 4px 14px rgba(0, 0, 0, 0.45), 0 12px 30px rgba(0, 0, 0, 0.35);
-  --sombra-glow-ac: 0 0 16px rgba(34, 211, 238, 0.28);
-  --sombra-glow-pr: 0 0 16px rgba(198, 244, 50, 0.28);
+  --sombra-glow-ac: 0 0 16px rgba(200, 240, 78, 0.28);
+  --sombra-glow-pr: 0 0 16px rgba(200, 240, 78, 0.28);
   --sombra-glow-pos: 0 0 16px rgba(74, 222, 128, 0.28);
   --sombra-pill: 0 2px 8px rgba(0, 0, 0, 0.3);
 
   /* Superficies y bordes complementarios */
-  --sf-subtle: #0d141d;
-  --sf-hover: #16202c;
-  --sf-active: #1d2938;
+  --sf-subtle: #15191e;
+  --sf-hover: #20262d;
+  --sf-active: #2a3139;
   --bd-sutil: rgba(255, 255, 255, 0.08);
-  --bd-focus: rgba(34, 211, 238, 0.6);
+  --bd-focus: rgba(200, 240, 78, 0.65);
 
   /* Radios complementarios */
   --r-pill: 9999px;
-  --r-sm: 8px;
-  --r-md: 12px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  /* Tipografía Instrumento: Archivo texto, IBM Plex Mono datos. Archivos locales
+     pendientes de subset woff2 + licencia OFL (≤120 KB); hasta entonces, stacks
+     con fallback del sistema, sin CDN. */
+  --font-text: 'Archivo', system-ui, sans-serif;
+  --font-data: 'IBM Plex Mono', ui-monospace, monospace;
+  --fs-12: 12px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+  --fs-40: 40px;
+  --fs-56: 56px;
+}
+
+/* Tema claro Instrumento: lima oscura legible sobre claro */
+.tema-claro {
+  color-scheme: light;
+  --bg: #f4f3ee;
+  --sf: #ffffff;
+  --sf-2: #e9e7df;
+  --sf-subtle: #efede6;
+  --sf-hover: #f0eee7;
+  --sf-active: #e3e0d5;
+  --ln: #d8d5cb;
+  --bd: #6d7278;
+  --pista: #7a7f85;
+  --tx: #191c1f;
+  --tx-2: #3f444a;
+  --tx-3: #555b61;
+  --tx-dis: #7d8288;
+  --ac: #3d6206;
+  --on-ac: #ffffff;
+  --ac-soft: rgba(61, 98, 6, 0.12);
+  --ac-press: rgba(61, 98, 6, 0.22);
+  --pr: #3d6206;
+  --on-pr: #ffffff;
+  --pos: #166534;
+  --neg: #b42318;
+  --warn: #92400e;
+  --warn-2: #854d0e;
+  --info: #1d4ed8;
+  --hero-1: #eef3dc;
+  --hero-2: #e2eac6;
+  --hero-bd: #67793a;
+  --hero-tx: #2c3a12;
+  --bd-sutil: rgba(0, 0, 0, 0.1);
+  --bd-focus: rgba(61, 98, 6, 0.7);
+  --sombra-1: 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 18px rgba(0, 0, 0, 0.1);
 }
 
 /* Variantes para el selector en vivo de la maqueta */

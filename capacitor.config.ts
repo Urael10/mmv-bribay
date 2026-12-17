@@ -11,7 +11,7 @@ const config: CapacitorConfig = {
   appName: 'Mi Mejor Versión',
   webDir: 'dist',
   // Mismo color que --bg (tokens.css) y theme-color de index.html: evita el destello blanco antes del primer dibujo.
-  backgroundColor: '#0A0F14',
+  backgroundColor: '#111417',
   server: {androidScheme: 'https'},
   // Motor GPS: sin puente heredado. La fuente es el registro nativo paginado y el callback es solo aviso,
   // así que el corte de callbacks en segundo plano no debería importar (se verifica en el paso 0b de campo).
@@ -28,7 +28,7 @@ const config: CapacitorConfig = {
     // celeste de la app (--ac) para el acento de la notificación.
     LocalNotifications: {
       smallIcon: 'ic_stat_mmv',
-      iconColor: '#22D3EE'
+      iconColor: '#C8F04E'
     }
   }
 }
