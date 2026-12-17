@@ -24,9 +24,9 @@ test('Comidas: «Carbos» en el trío y la proteína no se repite cuando tiene m
   const c = leer('src/features/comidas/Comidas.jsx')
   assert.match(c, /\['Carbos', 'Carb\.', 'c', '--m-c'\]/)
   assert.doesNotMatch(c, /'Carbohidratos', 'Carb\.'/)
-  assert.match(c, /<Macros t=\{tot\} sinProteina \/>/)
-  // el trío completo solo se muestra en la rama sin meta de proteína
-  assert.equal((c.match(/<Macros t=\{tot\} \/>/g) || []).length, 1)
+  // M3 Instrumento: la cabecera deriva kcal y macros del modelo M0b, sin repetir proteína
+  assert.match(c, /cabeceraComida\(\{fecha, kcal: tot\.kcal/)
+  assert.doesNotMatch(c, /<Macros t=\{tot\}/)
   assert.match(c, /\.filter\(m => m\[2\] !== 'p'\)/)
   assert.match(leer('src/styles.css'), /\.macros\.dos \{[^}]*repeat\(2,/)
 })

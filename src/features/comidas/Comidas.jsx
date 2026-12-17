@@ -7,6 +7,9 @@ import {pedirIA} from '../../services/ia'
 import {chica} from '../../services/img'
 import {avisoIA} from '../../domain/avisoIA'
 import NavFecha from '../../ui/NavFecha'
+import CanalSegmentado from '../../ui/CanalSegmentado'
+import {cabeceraComida, limitarPorcion, TOPE_PORCION_G, DESHACER_MS} from '../../domain/instrumento'
+import './comidas-instrumento.css'
 import Icono from '../../ui/Icono'
 import {repartoMacros} from '../../domain/variacion'
 import {sumaDias} from '../../domain/stats'
@@ -179,7 +182,8 @@ function Borrador({b, setB, base, fecha, guardar, cancelar, guardarEnBase, guard
                 placeholder="g"
                 aria-label="Gramos"
                 value={it.g ?? ''}
-                onChange={e => set(i, x => recalcular(x, e.target.value))}
+                max={TOPE_PORCION_G}
+                onChange={e => set(i, x => recalcular(x, limitarPorcion(e.target.value)))}
               />
               <span className="mu">g</span>
               <b className="mono">{it.kcal} kcal</b>
@@ -199,12 +203,12 @@ function Borrador({b, setB, base, fecha, guardar, cancelar, guardarEnBase, guard
                   className={'chip' + (act === m ? ' on' : '')}
                   aria-pressed={act === m}
                   title={gramosPorcion(por, m) + ' g'}
-                  onClick={() => set(i, x => recalcular(x, gramosPorcion(por, m)))}
+                  onClick={() => set(i, x => recalcular(x, limitarPorcion(gramosPorcion(por, m))))}
                 >
                   {l}
                 </button>
               ))}
-              <small className="mu">× porción de {fmt(por)} g</small>
+              <small className="mu">× porción de {fmt(por)} g · tope {TOPE_PORCION_G} g</small>
             </div>
             <Macros t={it} compacto />
             {it.origen === 'base' && (
@@ -644,7 +648,12 @@ function Agregar({base, atajos, plant, usarComida, agregar, libre, nuevo, usarPl
               Buscando en Open Food Facts…
             </small>
           )}
-          {web?.estado === 'error' && <p className="warn">{web.msg}</p>}
+          {web?.estado === 'error' && (
+            <div>
+              <p className="warn">No pude buscar en la web. {web.msg} Tu base sigue andando sin conexión.</p>
+              <button className="ghost mini" onClick={() => buscarWeb()}>Reintentar</button>
+            </div>
+          )}
           {web?.estado === 'ok' && (
             <div style={{marginTop: 6}}>
               {!web.items.length && <small className="mu">No encontré resultados en la web.</small>}
@@ -781,6 +790,14 @@ export default function Comidas() {
     [fx, setFx] = useState(null),
     [ocupado, setOcupado] = useState(false),
     [bq, setBq] = useState('')
+  const [enLinea, setEnLinea] = useState(() => navigator.onLine !== false),
+    [deshacer, setDeshacer] = useState(null)
+  const deshacerTimer = useRef(null)
+  useEffect(() => {
+    const on = () => setEnLinea(true), off = () => setEnLinea(false)
+    addEventListener('online', on); addEventListener('offline', off)
+    return () => { removeEventListener('online', on); removeEventListener('offline', off); clearTimeout(deshacerTimer.current) }
+  }, [])
   const [plant, setPlant] = useState([]),
     [hist, setHist] = useState([])
   const cargarBase = () =>
@@ -845,9 +862,6 @@ export default function Comidas() {
       ),
     [hist, momentoAct, base]
   )
-  const factorP = +String(cfg('protkg', PROT_KG)).replace(',', '.') || PROT_KG,
-    metaP = proteinaObjetivo(peso, factorP),
-    prot = faltaProteina(tot.p, metaP)
   const porcionBase = it => base.find(a => a.id === it.alimentoId)?.porcion || it.g
   const agregar = its =>
     setBor(b => {
@@ -920,14 +934,26 @@ export default function Comidas() {
       ...totales(items),
       fuente: bor.fuente || 'manual'
     }
-    if (bor.id) await db.comidas.put({...reg, id: bor.id})
-    else await db.comidas.add(reg)
+    const previa = bor.id ? await db.comidas.get(bor.id) : null
+    const id = bor.id ? (await db.comidas.put({...reg, id: bor.id}), bor.id) : await db.comidas.add(reg)
     setBor(null)
     setFx(null)
-    setMsg('Comida guardada.')
+    setMsg('')
+    clearTimeout(deshacerTimer.current)
+    setDeshacer({id, previa: previa || null, texto: previa ? 'Comida actualizada.' : 'Comida guardada.'})
+    deshacerTimer.current = setTimeout(() => setDeshacer(null), DESHACER_MS)
     sentir('guardar')
     cargarDia()
     cargarHist()
+  }
+  const deshacerGuardado = async () => {
+    if (!deshacer) return
+    clearTimeout(deshacerTimer.current)
+    if (deshacer.previa) await db.comidas.put(deshacer.previa)
+    else await db.comidas.delete(deshacer.id)
+    setDeshacer(null)
+    setMsg('Deshecho: quedó como estaba.')
+    cargarDia(); cargarHist()
   }
   const guardarEnBase = async i => {
     const it = cerrar(bor.items[i]),
@@ -1183,41 +1209,18 @@ export default function Comidas() {
               onAnterior={() => setFecha(sumaDias(fecha, -1))}
               onSiguiente={() => setFecha(sumaDias(fecha, 1))}
             />
-            <div className="big" style={{marginTop: 8}}>
-              {tot.kcal}
-              <small> / {meta} kcal</small>
-            </div>
-            <div className="bar">
-              <i style={{width: Math.min(100, (tot.kcal / meta) * 100) + '%'}} />
-            </div>
-            {prot ? (
-              <>
-                <div className="lin prot-lin" style={{borderColor: 'var(--hero-ln)'}}>
-                  <span>Proteína</span>
-                  <span className="mono">
-                    {fmt(tot.p)} / {metaP} g
-                  </span>
-                </div>
-                <div className="bar">
-                  <i style={{width: prot.pct + '%'}} />
-                </div>
-                <small className="mu">
-                  {prot.cumplida
-                    ? 'Meta de proteína cumplida.'
-                    : `Faltan ${prot.falta} g para tu meta (orientativa: ${String(factorP).replace('.', ',')} g por kg).`}
-                </small>
-                <Macros t={tot} sinProteina />
-              </>
-            ) : (
-              <>
-                <Macros t={tot} />
-                {peso === null && (
-                  <small className="mu" style={{display: 'block', marginTop: 4}}>
-                    Registrá tu peso (Hoy → tarjeta Cuerpo) y acá aparece tu meta de proteína.
-                  </small>
-                )}
-              </>
-            )}
+            {(() => { const cab = cabeceraComida({fecha, kcal: tot.kcal, proteina: tot.p, carbos: tot.c, grasas: tot.gr, metaKcal: meta, comidas: cs}); return (
+            <div className="com-cab" style={{marginTop: 8}}>
+              <div className="mono com-kcal">{cab.kcal}<small>/ {cab.metaKcal} kcal</small></div>
+              <CanalSegmentado total={cab.bloquesMeta} hechos={cab.bloques} etiqueta={`Calorías: ${cab.kcal} de ${cab.metaKcal}, cada bloque 200 kcal`} />
+              <div className="com-macros">
+                {cab.macros.map(m => (
+                  <span className="com-macro" key={m.clave}>{m.nombre}<b className="mono">{m.valor} / {m.meta} g</b></span>
+                ))}
+              </div>
+              <p className="com-cena">{cab.cenaHecha ? 'Cena registrada.' : 'Cena sin registrar: solo cuenta si la cargás como cena.'}</p>
+              {!enLinea && <p className="warn">Sin conexión: tu base y el diario siguen andando. La búsqueda web y la foto con IA esperan a que vuelva la red.</p>}
+            </div>) })()}
           </section>
           <Agregar
             base={base}
@@ -1271,6 +1274,17 @@ export default function Comidas() {
               guardarEnBase={guardarEnBase}
               guardarPlantilla={guardarPlantilla}
             />
+          )}
+          {bor && bor.items.length > 0 && (
+            <div className="com-cta">
+              <button className="pri" onClick={guardar}>Guardar comida</button>
+            </div>
+          )}
+          {deshacer && (
+            <div className="com-deshacer" role="status">
+              <span>{deshacer.texto}</span>
+              <button className="ghost" onClick={deshacerGuardado}>Deshacer</button>
+            </div>
           )}
           {aviso()}
           {reintento()}

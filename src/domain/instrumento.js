@@ -122,3 +122,32 @@ export function siguientePaso(dia) {
     return {canal, texto: 'Siguiente paso: registrar la cena.'}
   return {canal, texto: `Siguiente paso: ${nombres[canal]} (${c.puntos} de 100).`}
 }
+
+// Comidas (M3): cabecera derivada del mismo modelo. Macros salen de la meta
+// calórica (macrosDeMeta), nunca de valores fijos de pantalla.
+export const TOPE_PORCION_G = 2000
+export const DESHACER_MS = 12000
+export const limitarPorcion = g => {
+  if (g === '' || g === null || g === undefined) return g
+  const n = parseFloat(String(g).replace(',', '.'))
+  if (!Number.isFinite(n)) return g
+  return Math.max(0, Math.min(TOPE_PORCION_G, n))
+}
+export function cabeceraComida({fecha, kcal, proteina, carbos, grasas, metaKcal, comidas} = {}) {
+  const dia = diaInstrumento({fecha, kcal, proteina, comidas, metas: {kcal: metaKcal}})
+  const canal = dia.canales?.comida || {valor: Math.round(num(kcal)), meta: num(metaKcal), macros: macrosDeMeta(metaKcal), puntos: 0}
+  const bloquesMeta = Math.max(1, Math.ceil(canal.meta / 200))
+  return {
+    kcal: canal.valor,
+    metaKcal: canal.meta,
+    puntos: canal.puntos,
+    bloques: Math.min(bloquesMeta, Math.floor(canal.valor / 200)),
+    bloquesMeta,
+    macros: [
+      {clave: 'p', nombre: 'Proteína', valor: Math.round(num(proteina)), meta: canal.macros.proteina},
+      {clave: 'c', nombre: 'Carbos', valor: Math.round(num(carbos)), meta: canal.macros.carbos},
+      {clave: 'gr', nombre: 'Grasas', valor: Math.round(num(grasas)), meta: canal.macros.grasas}
+    ],
+    cenaHecha: dia.cenaHecha === true
+  }
+}
