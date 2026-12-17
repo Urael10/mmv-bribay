@@ -38,7 +38,7 @@ export default function PanelInstrumento({onActividad}) {
         const kmBici = actividades
           .filter(a => a.tipo === 'bicicleta')
           .reduce((s, a) => s + (+a.km || 0), 0)
-        const series = sesiones.reduce(
+        const series = sesiones.reduce((s, x) => s + (x.series?.length || 0), 0) || sesiones.reduce(
           (s, x) => s + (x.bloques || []).reduce((b, bl) => b + (bl.ejercicios?.length || 0), 0),
           0
         )
@@ -53,7 +53,7 @@ export default function PanelInstrumento({onActividad}) {
             suenoH: h?.sueno,
             seriesHechas: series,
             seriesTotales: series,
-            descanso: false,
+            descanso: !!h?.descansoEntreno,
             pesoKg: ultima(medidas)?.peso,
             comidas,
             metas: {

@@ -151,3 +151,33 @@ export function cabeceraComida({fecha, kcal, proteina, carbos, grasas, metaKcal,
     cenaHecha: dia.cenaHecha === true
   }
 }
+
+// Entreno y Sueño (M4): helpers puros del panel Instrumento.
+// Series individuales: cada serie anotada es un registro propio dentro de la
+// sesión en curso (se autoguarda con ella); salir y volver no las pierde.
+export const ejerciciosSesion = s =>
+  (s?.bloques || []).flatMap((b, bi) =>
+    (b.ejercicios || []).map((e, j) => ({bi, j, nombre: String(e).replace(/[*?]/g, '').trim()})).filter(x => x.nombre)
+  )
+// Ejercicio actual: el primero sin series anotadas; si todos tienen, el último trabajado.
+export function ejercicioActual(s) {
+  const lista = ejerciciosSesion(s)
+  if (!lista.length) return null
+  const hechas = new Set((s.series || []).map(x => x.nombre))
+  return lista.find(x => !hechas.has(x.nombre)) || lista[lista.length - 1]
+}
+export const anotarSerie = (s, {nombre, kg, reps, ahora = Date.now()} = {}) => ({
+  ...s,
+  series: [...(s?.series || []), {id: ahora, nombre: String(nombre || '').trim(), kg: num(kg), reps: Math.round(num(reps)), hechaEn: ahora}]
+})
+export const quitarSerie = (s, id) => ({...s, series: (s?.series || []).filter(x => x.id !== id)})
+// Descanso entre series por hora de fin: se guarda el instante en que termina,
+// no un contador; al volver, el resto se deriva del reloj y no se congela.
+export const iniciarDescanso = (s, segundos, ahora = Date.now()) => ({...s, descansoHasta: ahora + Math.max(0, num(segundos)) * 1000})
+export const restoDescansoSeg = (s, ahora = Date.now()) =>
+  s?.descansoHasta ? Math.max(0, Math.ceil((s.descansoHasta - ahora) / 1000)) : 0
+// Sueño: canal en medias horas, sin mínimo forzado (0,5 h también cuenta).
+export function canalSueno(horas, metaH = 8) {
+  const h = num(horas), meta = num(metaH) || 8
+  return {horas: h, meta, mediasHechas: Math.min(Math.round(meta * 2), Math.floor(h * 2)), mediasMeta: Math.round(meta * 2)}
+}

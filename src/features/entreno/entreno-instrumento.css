@@ -1,0 +1,10 @@
+/* M4 · Entreno Instrumento: tokens, sin colores literales. */
+.ei { display: grid; gap: var(--sp-3); }
+.ei-cab { display: flex; justify-content: space-between; align-items: baseline; }
+.ei-actual { font-size: 28px; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.ei-fila { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: end; }
+.ei-fila label { display: grid; gap: 4px; font-size: 12px; color: var(--tx-2); flex: 1 1 90px; }
+.ei-fila input, .ei-fila select { min-height: 44px; font-size: 16px; width: 100%; }
+.ei-anotar, .ei-descanso { min-height: 52px; width: 100%; }
+.ei-series { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.ei-series li { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); }

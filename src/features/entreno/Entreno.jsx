@@ -20,6 +20,7 @@ import {
   estado
 } from '../../services/reloj'
 import {Timer, BarraReloj} from './Timer'
+import EntrenoInstrumento, {DiaDescanso} from './EntrenoInstrumento'
 import {
   ultimaSesion,
   sesionDesdeUltima,
@@ -291,7 +292,7 @@ export default function Entreno() {
       }
     const bloques = podarBloquesVacios(s.bloques),
       fecha = hoy(),
-      sid = await db.sesiones.add({fecha, rpe, bloques}),
+      sid = await db.sesiones.add({fecha, rpe, bloques, series: s.series || []}),
       R = [],
       E = []
     bloques.forEach(b =>
@@ -476,6 +477,7 @@ export default function Entreno() {
     }
     return (
       <>
+        <DiaDescanso />
         {ordenEntrada(ultimaEntrada).map(k => secciones[k])}
         <section>
           <button className="enlace" style={{width: '100%'}} onClick={() => setBiblio({modo: 'gestion'})}>
@@ -636,6 +638,7 @@ export default function Entreno() {
   return (
     <>
       {activo && mini && <BarraReloj onAbrir={() => setMini(false)} />}
+      <EntrenoInstrumento s={s} save={save} />
       {hayCargas && (
         <section>
           <button style={{width: '100%'}} onClick={igualSesion}>

@@ -3,6 +3,9 @@ import {
 } from '../../domain/sueno'
 import {hayDato} from '../../domain/formato'
 import Icono from '../../ui/Icono'
+import CanalSegmentado from '../../ui/CanalSegmentado'
+import {canalSueno} from '../../domain/instrumento'
+import {OBJETIVO_SUENO_H} from '../../domain/sueno'
 
 // Registro del sueño del día (Entrega 39). Tres maneras, de menos a más esfuerzo:
 //  1. «Igual que siempre»: un toque con tu hora habitual de acostarte y levantarte (de los últimos días).
@@ -26,6 +29,8 @@ export default function RegistroSueno({h, g, habitual}) {
           {duracionHM(total) || '—'}
         </span>
       </div>
+      <CanalSegmentado total={canalSueno(total, OBJETIVO_SUENO_H).mediasMeta} hechos={canalSueno(total, OBJETIVO_SUENO_H).mediasHechas} etiqueta={`Sueño en medias horas: ${canalSueno(total, OBJETIVO_SUENO_H).mediasHechas} de ${canalSueno(total, OBJETIVO_SUENO_H).mediasMeta}`} />
+      <small className="mu">Cada segmento es media hora. Sin mínimo: cargá lo que dormiste, aunque sea poco.</small>
       {igualQueSiempre && (
         <button
           type="button"
