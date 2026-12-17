@@ -13,7 +13,6 @@ import './comidas-instrumento.css'
 import Icono from '../../ui/Icono'
 import {repartoMacros} from '../../domain/variacion'
 import {sumaDias} from '../../domain/stats'
-import {ultima, proteinaObjetivo, PROT_KG} from '../../domain/cuerpo'
 import {
   buscarOFF,
   buscarCodigoOFF,
@@ -36,7 +35,6 @@ import {
   comidasParecidas,
   itemsDeComida,
   itemRapido,
-  faltaProteina,
   atajosRecientes,
   usoDeAlimentos,
   listarAlimentos,
@@ -818,13 +816,6 @@ export default function Comidas() {
           a.sort((x, y) => (y.usos || 0) - (x.usos || 0) || x.nombre.localeCompare(y.nombre, 'es'))
         )
       )
-  const [peso, setPeso] = useState(null)
-  useEffect(() => {
-    db.medidas
-      .toArray()
-      .then(ms => setPeso(ultima(ms)?.peso ?? null))
-      .catch(() => setPeso(null))
-  }, [])
   const cargarHist = () =>
     db.comidas.where('fecha').aboveOrEqual(sumaDias(hoy(), -90)).toArray().then(setHist)
   useEffect(() => {
