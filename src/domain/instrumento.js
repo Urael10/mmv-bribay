@@ -232,3 +232,62 @@ export function rotulosPeso(medidas = []) {
 // Tema Instrumento: oscuro por defecto, claro opcional (clase en <html>).
 export const temaValido = t => (t === 'claro' ? 'claro' : 'oscuro')
 export const claseTema = t => (temaValido(t) === 'claro' ? 'tema-claro' : '')
+
+// ── M2 Actividad/GPS: solo presentación sobre el motor congelado ──────────
+// Flag obligatorio (v2.1 B5): se evalúa antes de grabar, nunca durante; ambas
+// rutas llaman la misma API del motor y guardan el mismo formato de datos.
+// mv_instrumento_gps y mv_gps_checkpoint NO entran en el backup a propósito:
+// son estado transitorio del dispositivo, no datos del usuario.
+export const flagInstrumentoGps = valor => valor !== '0'
+export const CHECKPOINT_MS = 15000 // pérdida máxima de traza por evento (B4)
+
+// Qué controles muestra la pantalla según el estado de la sesión.
+// Terminar solo aparece en pausa (un toque, accesible); Pausar va a todo el ancho.
+export function controlesGps(estado) {
+  return {
+    pausar: estado === 'activa',
+    reanudar: estado === 'pausada',
+    terminar: estado === 'pausada',
+    descartar: estado === 'pausada'
+  }
+}
+// Guardar deshabilitado en 0,00 km (menos de 5 m medidos redondea a 0,00).
+export const puedeGuardarGps = distM => num(distM) >= 5
+
+// GPS honesto: sin señal se dice, el tramo estimado va punteado y nunca se
+// promete completar la ruta ni se muestran coordenadas o rumbo.
+export function senalHonesta({sinSenalConfiable = false, estimadaM = 0, precisionM = null} = {}) {
+  if (sinSenalConfiable)
+    return {texto: 'Sin señal confiable todavía. La distancia empieza cuando el GPS fije posición.', punteado: false}
+  if (num(estimadaM) > 0)
+    return {
+      texto: `Hubo un hueco sin señal: ${Math.round(estimadaM)} m estimados en línea recta (tramo punteado), aparte de lo medido.`,
+      punteado: true
+    }
+  if (num(precisionM) > 50)
+    return {texto: 'Ubicación aproximada: la distancia no es confiable.', punteado: false}
+  return {texto: 'Señal GPS en vivo.', punteado: false}
+}
+
+// Checkpoint de recuperación: foto mínima de la sesión abierta, cada ≤15 s.
+export function checkpointGps({sesion, puntos = 0, distM = 0, ahora = Date.now()} = {}) {
+  if (!sesion || !['activa', 'pausada'].includes(sesion.estado)) return null
+  return {sesionId: sesion.id, tipo: sesion.tipo, estado: sesion.estado, puntos, distM: Math.round(num(distM)), ts: ahora}
+}
+export const checkpointVencido = (cp, ahora = Date.now()) => !cp || ahora - num(cp.ts) > CHECKPOINT_MS
+
+// Matriz de recuperación (B3/B4): qué ofrece la hoja según cómo se cortó.
+// Umbral: pérdida máxima 15 s de traza, 0 duplicados, 0 pérdida de la salida.
+export function recuperacionGps({haySesion, servicioVivo, estado, huerfano} = {}) {
+  if (huerfano && !haySesion) return {hoja: true, titulo: 'Registro GPS anterior sin sesión', opciones: ['descartar']}
+  if (!haySesion) return {hoja: false, opciones: []}
+  if (estado === 'finalizando') return {hoja: true, titulo: 'Salida sin guardar', opciones: ['guardar', 'descartar']}
+  if (estado === 'iniciando') return {hoja: true, titulo: 'Arranque interrumpido', opciones: ['descartar']}
+  if (!servicioVivo)
+    return {hoja: true, titulo: 'Salida sin guardar', opciones: ['recuperar', 'guardar', 'descartar']}
+  return {hoja: false, opciones: []} // servicio vivo: sigue grabando, sin interrumpir
+}
+
+// Service worker en espera durante grabación: nunca recargar ni activar
+// versión nueva con una sesión abierta; se aplica al terminar.
+export const swDebeEsperar = ({grabando} = {}) => !!grabando

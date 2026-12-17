@@ -39,5 +39,15 @@ createRoot(document.getElementById('root')).render(
 // El service worker es solo de la PWA: dentro del APK (Capacitor) no se registra.
 if (permiteServiceWorker())
   addEventListener('load', () => navigator.serviceWorker.register('./sw.js'))
+// M2: con una grabación GPS abierta (checkpoint presente) la versión nueva
+// espera: no se recarga la app hasta que la sesión termine.
+if (permiteServiceWorker()) {
+  const teniaControl = !!navigator.serviceWorker.controller
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    let grabando = false
+    try { grabando = !!localStorage.getItem('mv_gps_checkpoint') } catch {}
+    if (teniaControl && !grabando) location.reload()
+  })
+}
 // Pide que el navegador no borre tus datos locales si falta espacio (sin esto Android/Chrome puede limpiarlos).
 navigator.storage?.persist?.().catch(() => {})

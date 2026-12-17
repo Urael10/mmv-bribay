@@ -1,0 +1,12 @@
+/* M2 · Actividad/GPS Instrumento: instrumento de precisión, una mano. */
+.gps-inst { display: grid; gap: 12px; }
+.gps-inst .gps-tipo { display: flex; justify-content: space-between; align-items: baseline; }
+.gps-inst .gps-dist { font-family: var(--font-data); font-size: 56px; line-height: 1; font-weight: 700; }
+.gps-inst .gps-dist small { font-size: 20px; color: var(--tx-2); }
+.gps-inst .gps-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gps-inst .gps-dato { font-family: var(--font-data); font-size: 32px; font-weight: 700; }
+.gps-inst .gps-rotulo { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--tx-2); }
+.gps-inst .gps-punteado { border-top: 3px dashed var(--warn); padding-top: 8px; }
+.gps-inst .gps-pausar, .gps-inst .gps-terminar { width: 100%; min-height: 56px; font-size: 18px; }
+.gps-inst .gps-hoja { border: 1px solid var(--bd); border-radius: var(--r-card, 10px); padding: 16px; display: grid; gap: 10px; }
+.gps-inst .gps-hoja button { min-height: 48px; width: 100%; }
