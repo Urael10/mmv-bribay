@@ -1,0 +1,110 @@
+// M0b · Modelo derivado «Instrumento» (dominio puro, sin UI ni base).
+// Una sola fuente: lectura del día, canales, semana, ayer y promedios salen de acá.
+// Calculado al vuelo, nunca persistido. Vigencia desde 2026-12-17 (decisión del dueño):
+// los días anteriores no se recalculan con estas reglas; el pasado queda intacto.
+import {sumaDias, lunes} from './stats.js'
+
+export const VIGENCIA_INSTRUMENTO = '2026-12-17'
+export const PASOS_POR_KM_BICI = 450 // equivalencia declarada: 1 km en bici ≈ 450 pasos
+export const ML_POR_VASO = 250
+export const META_LECTURA = 85
+
+const num = x => {
+  const n = parseFloat(String(x ?? '').replace(',', '.'))
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+const clamp100 = x => Math.max(0, Math.min(100, Math.round(x)))
+const puntos = (valor, meta) => (meta > 0 ? clamp100((valor / meta) * 100) : 0)
+
+// Macros derivados de la meta calórica (30/40/30): nunca valores fijos en el código de pantalla.
+export function macrosDeMeta(kcalMeta) {
+  const k = num(kcalMeta)
+  return {
+    proteina: Math.round((k * 0.3) / 4),
+    carbos: Math.round((k * 0.4) / 4),
+    grasas: Math.round((k * 0.3) / 9)
+  }
+}
+
+// Un día → canales y lectura. Entrada:
+// {fecha, pasos, kmBici, kcal, proteina, aguaMl, suenoH, seriesHechas, seriesTotales,
+//  descanso (bool), pesoKg, comidas: [{momento}], metas: {pasos, kcal, aguaMl, suenoH}}
+// El peso se devuelve como dato, jamás como canal ni puntaje.
+export function diaInstrumento(d = {}) {
+  const fecha = d.fecha || VIGENCIA_INSTRUMENTO
+  if (fecha < VIGENCIA_INSTRUMENTO)
+    return {fecha, vigente: false, lectura: null, canales: null, cenaHecha: null, pesoKg: num(d.pesoKg) || null}
+  const m = d.metas || {}
+  const pasosEq = Math.round(num(d.pasos) + num(d.kmBici) * PASOS_POR_KM_BICI)
+  const macros = macrosDeMeta(m.kcal)
+  const canales = {
+    actividad: {valor: pasosEq, meta: num(m.pasos), unidad: 'pasos', puntos: puntos(pasosEq, num(m.pasos))},
+    comida: {
+      valor: Math.round(num(d.kcal)),
+      meta: num(m.kcal),
+      unidad: 'kcal',
+      proteina: Math.round(num(d.proteina)),
+      macros,
+      puntos: puntos(num(d.kcal), num(m.kcal))
+    },
+    agua: {
+      valor: Math.round(num(d.aguaMl)),
+      meta: num(m.aguaMl),
+      unidad: 'ml',
+      vasos: Math.floor(num(d.aguaMl) / ML_POR_VASO),
+      vasosMeta: m.aguaMl > 0 ? Math.round(num(m.aguaMl) / ML_POR_VASO) : 0,
+      puntos: puntos(num(d.aguaMl), num(m.aguaMl))
+    },
+    sueno: {valor: num(d.suenoH), meta: num(m.suenoH), unidad: 'h', puntos: puntos(num(d.suenoH), num(m.suenoH))},
+    entreno: d.descanso
+      ? null // día de descanso: el canal no existe y no baja la lectura
+      : {
+          valor: Math.round(num(d.seriesHechas)),
+          meta: Math.round(num(d.seriesTotales)),
+          unidad: 'series',
+          puntos: puntos(num(d.seriesHechas), num(d.seriesTotales))
+        }
+  }
+  const incluidos = Object.values(canales).filter(Boolean)
+  const lectura = incluidos.length
+    ? Math.round(incluidos.reduce((s, c) => s + c.puntos, 0) / incluidos.length)
+    : null
+  return {
+    fecha,
+    vigente: true,
+    lectura,
+    canales,
+    // La cena solo está hecha si algo se registró como cena.
+    cenaHecha: (d.comidas || []).some(c => String(c?.momento || '').toLowerCase() === 'cena'),
+    pesoKg: num(d.pesoKg) || null
+  }
+}
+
+// Serie de días → semana (lunes a domingo de `fecha`), ayer y promedios,
+// todo derivado de la misma serie y de las metas actuales de cada día.
+// Los días previos a la vigencia quedan fuera: no se recalculan.
+export function serieInstrumento(dias = [], fecha) {
+  const porFecha = new Map(dias.map(d => [d.fecha, diaInstrumento(d)]))
+  const desde = lunes(fecha)
+  const semana = Array.from({length: 7}, (_, i) => {
+    const f = sumaDias(desde, i)
+    return porFecha.get(f) || {fecha: f, vigente: f >= VIGENCIA_INSTRUMENTO, lectura: null, canales: null}
+  })
+  const ayer = porFecha.get(sumaDias(fecha, -1)) || null
+  const hoy = porFecha.get(fecha) || diaInstrumento({fecha})
+  const conLectura = [...porFecha.values()].filter(x => x.vigente && x.lectura !== null)
+  const promedio = conLectura.length
+    ? Math.round((conLectura.reduce((s, x) => s + x.lectura, 0) / conLectura.length) * 10) / 10
+    : null
+  const enMeta = semana.filter(x => x.lectura !== null && x.lectura >= META_LECTURA).length
+  const conDato = semana.filter(x => x.lectura !== null).length
+  return {
+    hoy,
+    ayer,
+    deltaAyer: hoy.lectura !== null && ayer?.lectura != null ? hoy.lectura - ayer.lectura : null,
+    semana,
+    diasEnMeta: enMeta,
+    diasConDato: conDato,
+    promedio
+  }
+}
