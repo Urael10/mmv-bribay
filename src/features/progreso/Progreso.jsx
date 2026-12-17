@@ -140,7 +140,7 @@ function Semana({reg, manual, ses}) {
       })}
       {filas.length > 0 && (
         <small className="mu">
-          Barra cian: esta semana · barra gris: semana anterior. El % compara con la semana
+          Barra lima: esta semana · barra gris: semana anterior. El % compara con la semana
           anterior{esActual ? ' y va en gris mientras la semana sigue en curso' : ''}.
         </small>
       )}

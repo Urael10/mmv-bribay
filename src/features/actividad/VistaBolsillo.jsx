@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
-import Anillo from '../../ui/Anillo'
+import CanalSegmentado from '../../ui/CanalSegmentado'
 import Icono from '../../ui/Icono'
 
 // Barras de señal de GPS (decorativas: el texto al lado dice lo mismo). `barras`: 0 a 4.
@@ -53,7 +53,7 @@ export function Mantener({ms, onHecho, etiqueta, ayuda, className = ''}) {
   )
 }
 
-// Pantalla del modo bolsillo: total del día en el anillo, caminata, km, tiempo y ritmo, estado y señal de GPS.
+// Pantalla del modo bolsillo: total del día en número + canal, caminata, km, tiempo y ritmo, estado y señal de GPS.
 // Todo llega por props y ya formateado (sin datos del trazo). `pulso` cambia con cada paso detectado
 // y dispara una onda fina; en pausa no hay animación.
 export function VistaBolsillo({
@@ -85,20 +85,15 @@ export function VistaBolsillo({
           </span>
         )}
       </div>
-      <div className="bols-hero" role="img" aria-label={etiqueta}>
-        <Anillo valor={pasosHoy} meta={meta} tam={208} clase={claseAnillo}>
-          <span className="bols-centro">
-            <span className="bolsillo-n bols-n mono">{pasosHoy.toLocaleString('es-AR')}</span>
-            <small className="mu">
-              pasos hoy{meta ? ` · de ${meta.toLocaleString('es-AR')}` : ''}
-            </small>
-          </span>
-        </Anillo>
-        {!pausada && pulso > 0 && (
-          <svg key={pulso} className="bols-onda" viewBox="0 0 36 36" aria-hidden="true">
-            <circle cx="18" cy="18" r="17" />
-          </svg>
-        )}
+      <div role="img" aria-label={etiqueta} style={{display: 'grid', gap: 10, width: 'min(340px, 86vw)'}}>
+        <span className="bols-centro">
+          <span className="bols-n mono">{pasosHoy.toLocaleString('es-AR')}</span>
+          <small className="mu">
+            pasos hoy{meta ? ` · de ${meta.toLocaleString('es-AR')}` : ''}
+          </small>
+        </span>
+        <CanalSegmentado total={Math.max(1, Math.ceil((meta || pasosHoy || 1000) / 1000))}
+          hechos={Math.floor(pasosHoy / 1000)} etiqueta={etiqueta} />
       </div>
       <p className="bols-cam">
         Esta caminata <b className="mono">+{sesion.toLocaleString('es-AR')}</b> pasos

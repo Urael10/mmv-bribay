@@ -84,7 +84,7 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
   if (error)
     return (
       <section className="inst" role="alert">
-        <p>{error}</p>
+        <p className="warn" role="alert">{error}</p>
       </section>
     )
   if (!dia)
@@ -106,10 +106,10 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
       </div>
       <p className="inst-paso">{paso.texto}</p>
       <div className="inst-accesos">
-        <button type="button" className="inst-acceso" onClick={onActividad}>
+        <button type="button" className="inst-acceso sec" onClick={onActividad}>
           Caminata
         </button>
-        <button type="button" className="inst-acceso" onClick={onActividad}>
+        <button type="button" className="inst-acceso sec" onClick={onActividad}>
           Bicicleta
         </button>
       </div>

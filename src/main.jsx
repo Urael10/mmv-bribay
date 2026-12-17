@@ -1,13 +1,6 @@
 import {Component} from 'react'
 import {createRoot} from 'react-dom/client'
-// Tipografías incluidas en la app (funcionan sin conexión y sin pedir nada a Google Fonts)
-import '@fontsource/bebas-neue/latin-400.css'
-import '@fontsource/chakra-petch/latin-400.css'
-import '@fontsource/chakra-petch/latin-600.css'
-import '@fontsource/chakra-petch/latin-700.css'
-import '@fontsource/inter/latin-400.css'
-import '@fontsource/inter/latin-500.css'
-import '@fontsource/inter/latin-600.css'
+// Tipografías Instrumento locales (Archivo + IBM Plex Mono) en fuentes.css
 import App from './App.jsx'
 import {permiteServiceWorker} from './platform/plataforma.js'
 import './fuentes.css'

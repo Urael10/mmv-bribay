@@ -145,7 +145,7 @@ export function TarjetaCuerpo() {
             </p>
           )}
           <div className="row" style={{marginTop: 8}}>
-            <button onClick={() => setAbierto(true)}>Registrar medida</button>
+            <button className="pri" onClick={() => setAbierto(true)}>Registrar medida</button>
           </div>
         </>
       )}
@@ -186,10 +186,10 @@ function Linea({ms, obj}) {
       {pts.map((m, i) => (
         <circle key={m.fecha} cx={X(i)} cy={Y(m.peso)} r="2.5" fill="var(--mu)" />
       ))}
-      <text x="4" y="10" fontSize="10" fill="var(--mu)">
+      <text x="4" y="10" fontSize="12" fill="var(--mu)">
         {c1(mx)}
       </text>
-      <text x="4" y={H - 2} fontSize="10" fill="var(--mu)">
+      <text x="4" y={H - 2} fontSize="12" fill="var(--mu)">
         {c1(mn)}
       </text>
     </svg>

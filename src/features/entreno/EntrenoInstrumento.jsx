@@ -51,7 +51,13 @@ export default function EntrenoInstrumento({s, save}) {
     return () => clearInterval(t)
   }, [s.descansoHasta])
   const resto = restoDescansoSeg(s)
-  if (!lista.length) return null
+  if (!lista.length)
+    return (
+      <section className="ei" aria-label="Entreno Instrumento">
+        <span className="eti">Ejercicio actual</span>
+        <p className="mu">Todavía no hay ejercicios en esta sesión. Agregalos abajo y acá anotás las series.</p>
+      </section>
+    )
   return (
     <section className="ei" aria-label="Entreno Instrumento">
       <div className="ei-cab">
@@ -73,7 +79,7 @@ export default function EntrenoInstrumento({s, save}) {
           <input type="number" inputMode="numeric" min="0" value={reps} onChange={e => setReps(e.target.value)} />
         </label>
       </div>
-      <button type="button" className="ei-anotar" disabled={!elegido || !+reps}
+      <button type="button" className="ei-anotar pri" disabled={!elegido || !+reps}
         onClick={() => save(anotarSerie(s, {nombre: elegido, kg, reps}))}>
         Anotar serie
       </button>

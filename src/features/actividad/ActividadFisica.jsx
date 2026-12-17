@@ -908,7 +908,7 @@ export default function ActividadFisica({onVerRutas}) {
             <button className="ghost mini" aria-label={`Borrar ${TIPOS[a.tipo] || 'actividad'}`} onClick={() => borrar(a.id)}>×</button>
           </div>
         ))}
-      </> : <small className="mu">Todavía no registraste actividades hoy.</small>}
+      </> : <small className="mu">Todavía no registraste actividades en esta fecha.</small>}
       {gasto && gasto.kcal > 0 && (
         <>
           <div className="lin">

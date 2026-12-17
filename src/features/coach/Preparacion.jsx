@@ -23,7 +23,7 @@ export default function Preparacion({h, onCheckin}) {
           {p.detalle} Falta: {r.faltan.join(', ').toLowerCase()}.
         </p>
         {onCheckin && (
-          <button type="button" onClick={onCheckin}>
+          <button type="button" className="pri" onClick={onCheckin}>
             {p.boton}
           </button>
         )}

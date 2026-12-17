@@ -372,9 +372,6 @@ test('ningún servicio toca mapa ni GPX; no hay fetch de teselas ni librería de
     '@capacitor/local-notifications', // Entrega 41 (v0.42.0): recordatorios; solo lo importa src/platform/notificaciones.js
     '@capacitor/share', // Entrega 42: hoja de compartir del APK; solo lo importa src/platform/archivos.js
     '@capgo/background-geolocation', // Paso 0 GPS pantalla apagada (8.6.5 exacto); solo lo importa src/platform/gpsNativo.js
-    '@fontsource/bebas-neue',
-    '@fontsource/chakra-petch',
-    '@fontsource/inter',
     'barcode-detector', // Entrega 46 (v0.47.0): lector EAN/UPC en WebAssembly para el WebView; solo lo importa src/services/escanerWasm.js
     'dexie',
     'react',

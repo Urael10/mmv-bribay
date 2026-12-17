@@ -280,9 +280,6 @@ function Borrador({b, setB, base, fecha, guardar, cancelar, guardarEnBase, guard
       </div>
       <Macros t={T} />
       <div className="row" style={{marginTop: 10}}>
-        <button className="pri" onClick={guardar}>
-          Guardar comida
-        </button>
         {b.items.length > 0 && (
           <button className="ghost" onClick={() => guardarPlantilla(b.items, b.momento)}>
             <Icono n="estrella" tam={16} className="en-texto" /> Guardar como habitual

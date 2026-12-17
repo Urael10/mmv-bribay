@@ -199,7 +199,7 @@ function Respaldo() {
             <button type="button" className="ghost" disabled={ocupado} onClick={() => hacer(nativo)}>
               Exportar datos actuales antes de restaurar
             </button>
-            <button type="button" className="pri" disabled={ocupado} onClick={confirmarRestaurar}>
+            <button type="button" disabled={ocupado} onClick={confirmarRestaurar}>
               {ocupado ? 'Restaurando…' : 'Confirmar y restaurar'}
             </button>
             <button

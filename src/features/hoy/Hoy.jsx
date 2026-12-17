@@ -9,6 +9,7 @@ import {sumaDias} from '../../domain/stats'
 import {dejarFoto} from '../../services/pendiente'
 import ActividadFisica from '../actividad/ActividadFisica'
 import ModoSueno from '../sueno/ModoSueno'
+import CanalSegmentado from '../../ui/CanalSegmentado'
 import RegistroSueno from '../sueno/RegistroSueno'
 import {habitualNoche, OBJETIVO_SUENO_H} from '../../domain/sueno'
 import Icono from '../../ui/Icono'
@@ -211,9 +212,9 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
       {aguaAb && (
         <section id="hoy-agua">
           <h3>Hidratación</h3>
-          <div className="bar">
-            <i style={{width: Math.min(100, ((+h.agua || 0) / meta) * 100) + '%'}} />
-          </div>
+          <CanalSegmentado total={Math.max(1, Math.round(meta / 250))}
+            hechos={Math.floor((+h.agua || 0) / 250)}
+            etiqueta={`Agua: ${h.agua || 0} de ${meta} ml`} />
           <div className="row">
             {[250, 500].map(n => (
               <button key={n} onClick={() => sumar(n)}>

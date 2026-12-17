@@ -1,12 +1,165 @@
-/* Segundo pase premium: Preparación sin anillo, número + canal. */
+/* Auditoría visual exhaustiva 2026-12-17: capa Instrumento premium.
+   Se carga última (main.jsx) y unifica TODAS las pantallas: un solo lenguaje
+   de botón, chip, input, tarjeta y rótulo. Sin colores literales: solo tokens. */
+
+/* Tipografía: piso 12px, rótulos únicos */
+h3, .eti {
+  font-family: var(--font-text);
+  font-size: var(--fs-12);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tx-2);
+  font-weight: 700;
+}
+small { font-size: var(--fs-12); line-height: 1.45; }
+.ck-n { font-size: 14px; font-weight: 600; line-height: 1.2; }
+.big { font-size: var(--fs-40); }
+header .logo, header b { color: var(--tx); }
+.ver { font-size: var(--fs-12); }
+
+/* Botones: principal lima, secundario relleno, ghost sin borde */
+button {
+  background: var(--sf-2);
+  color: var(--tx);
+  border: 1px solid var(--bd-sutil);
+  border-radius: var(--r-ctl);
+  font-weight: 700;
+  min-height: 48px;
+}
+button.ghost { background: transparent; color: var(--tx-2); border-color: transparent; }
+button.pri, button.cta, button.plus {
+  background: var(--ac);
+  color: var(--on-ac);
+  border-color: var(--ac);
+  box-shadow: var(--sombra-glow-ac);
+}
+button.enlace { background: transparent; border-color: transparent; color: var(--ac); min-height: 44px; }
+.mini { min-height: 44px; padding: 8px 14px; }
+.upd { min-height: 48px; border-radius: var(--r-tile); }
+.gear { background: var(--sf-2); border-color: var(--bd-sutil); color: var(--tx-2); }
+.gear.on { color: var(--ac); border-color: var(--bd-sutil); background: var(--ac-soft); }
+nav button { background: transparent; border-color: transparent; }
+nav { background: var(--sf-grad); border-top: 1px solid var(--bd-sutil); box-shadow: var(--sombra-1); }
+.ctafoto { color: var(--tx-2); }
+summary.tag { color: var(--tx-2); }
+
+/* Chips, escala y atajos: rellenos, sin borde grueso, 44px */
+.chip {
+  background: var(--sf-2);
+  color: var(--tx);
+  border: 1px solid var(--bd-sutil);
+  border-radius: var(--r-pill);
+  min-height: 44px;
+  padding: 8px 16px;
+}
+.chip.on, .chip[aria-pressed='true'] { background: var(--ac); border-color: var(--ac); color: var(--on-ac); }
+.tabs-lista .chip.on::before { content: none; }
+.escala button {
+  background: var(--sf-2);
+  color: var(--tx);
+  border: 1px solid var(--bd-sutil);
+  border-radius: var(--r-ctl);
+  min-height: 48px;
+  font-family: var(--font-data);
+}
+.escala button.on { background: var(--ac); border-color: var(--ac); color: var(--on-ac); box-shadow: var(--sombra-glow-ac); }
+.checkin .escala button { border-radius: var(--r-ctl); min-height: 48px; }
+.atajo, .sug { background: var(--sf-2); border: 1px solid var(--bd-sutil); border-radius: var(--r-tile); min-height: 52px; }
+
+/* Campos: 48px, radio token, una sola piel */
+input, select, textarea {
+  background: var(--sf-subtle);
+  color: var(--tx);
+  border: 1px solid var(--bd-sutil);
+  border-radius: var(--r-ctl);
+  min-height: 48px;
+  font-size: 16px;
+  padding: 10px 14px;
+}
+textarea { min-height: 88px; }
+input[type='checkbox'] { min-height: 0; width: 24px; height: 24px; border-radius: var(--r-sm); }
+input[type='range'] { min-height: 44px; padding: 0; background: transparent; border: 0; }
+label.row, .bib label, .check { min-height: 44px; align-items: center; }
+summary { min-height: 44px; display: flex; align-items: center; gap: var(--sp-2); cursor: pointer; }
+.bibfila summary { min-height: 48px; }
+
+/* Tarjetas: panel Instrumento y plegables recuperan su caja en .plano */
+.plano section.inst, section.inst {
+  background: var(--sf-grad);
+  border: 1px solid var(--bd-sutil);
+  border-radius: var(--r-card);
+  box-shadow: var(--sombra-1);
+  padding: var(--sp-5);
+  margin-bottom: var(--sp-4);
+}
+.plano .pleg-b, .pleg-b {
+  background: var(--sf-grad);
+  border: 1px solid var(--bd-sutil);
+  border-radius: var(--r-card);
+  box-shadow: var(--sombra-1);
+  min-height: 60px;
+  padding: var(--sp-4) var(--sp-5);
+}
+.nota-b {
+  background: var(--sf-grad);
+  border: 1px solid var(--bd-sutil);
+  border-radius: var(--r-card);
+  min-height: 56px;
+  padding: var(--sp-4) var(--sp-5);
+}
+section.vacio, .plano section.vacio {
+  background: var(--sf-grad);
+  border: 1px solid var(--bd-sutil);
+  border-radius: var(--r-card);
+  box-shadow: var(--sombra-1);
+  padding: var(--sp-2) var(--sp-5);
+  margin-bottom: var(--sp-4);
+}
+.vacio-b { color: var(--tx); min-height: 52px; }
+.pleg-b .vacio-ch, .nota-b .vacio-ch, .vacio-ch { color: var(--tx-2); }
+details.avanzado {
+  background: var(--sf-grad);
+  border: 1px solid var(--bd-sutil);
+  border-radius: var(--r-card);
+  padding: var(--sp-2) var(--sp-5) var(--sp-4);
+}
+.com-deshacer { border: 1px solid var(--bd-sutil); background: var(--sf-grad); border-radius: var(--r-card); box-shadow: var(--sombra-1); }
+
+/* Barras y trazos: radio token, sin borde de color */
+.bar { height: 6px; border-radius: var(--r-pill); background: var(--pista); }
+.bar i { border-radius: var(--r-pill); }
+.macro-bar, .macro-bar i { border-radius: var(--r-pill); height: 6px; }
+.trazo, .mapa { border-radius: var(--r-tile); border: 1px solid var(--bd-sutil); }
+.ruta-mini .trazo { border-radius: var(--r-md); }
+.foto { border-radius: var(--r-tile); border: 1px solid var(--bd-sutil); }
+.barrareloj {
+  background: var(--sf-grad);
+  border: 1px solid var(--bd-sutil);
+  border-radius: var(--r-card);
+  box-shadow: var(--sombra-1), inset 3px 0 0 var(--ac);
+  padding: var(--sp-2) var(--sp-3);
+}
+.upd.bk { border: 1px solid var(--bd-sutil); box-shadow: var(--sombra-1), inset 3px 0 0 var(--warn); }
+.estado { border: 1px solid var(--bd-sutil); background: var(--sf-2); border-radius: var(--r-pill); padding: 4px 12px; }
+
+/* Preparación: escala única, número sin color semántico */
 .prep-num { display: grid; gap: 10px; min-width: 150px; flex: 0 0 170px; }
-.prep-cab .prep-n { flex-direction: row; align-items: baseline; gap: 6px; font-size: 64px; font-weight: 700; }
+.prep-cab .prep-n { flex-direction: row; align-items: baseline; gap: 6px; font-size: var(--fs-56); font-weight: 700; color: var(--tx); }
 .prep-cab .prep-n small { font-size: 16px; }
+.sc.up, .sc.down { color: var(--tx); }
 @media (max-width: 480px) { .prep-cab { flex-direction: column; align-items: stretch; } .prep-num { flex: none; } }
 
-/* Segundo pase premium: ningún botón principal de solo borde. */
-button { background: var(--sf-2); color: var(--tx); border: 1px solid var(--bd-sutil, var(--ln)); font-weight: 700; }
-button.ghost { background: var(--sf-2); color: var(--tx); border: 1px solid var(--bd-sutil, var(--ln)); }
-button.pri, button.cta, button.plus { background: var(--ac); color: var(--on-ac); border-color: var(--ac); }
-button.enlace { background: transparent; border-color: transparent; color: var(--ac); }
-nav button { background: transparent; border-color: transparent; }
+/* Canal segmentado: pista visible sin borde */
+.canal { display: flex; gap: 3px; }
+.canal i { flex: 1; height: 10px; border-radius: 2px; background: var(--pista); }
+.canal i.on { background: var(--ac); box-shadow: var(--sombra-glow-ac); }
+
+/* Timer y pantallas casi negras */
+.timer { background: var(--glow-bg), var(--bg); padding: var(--sp-5); }
+.timer .big { font-size: 88px; color: var(--tx); line-height: 1; }
+.timer .plus { font-size: 20px; font-weight: 800; letter-spacing: 0; padding: 14px 28px; min-height: 60px; border-radius: var(--r-card); }
+.mant small { font-size: var(--fs-12); }
+.bols-n, .sueno-hora { font-family: var(--font-data); font-weight: 700; }
+.inst-acceso.sec, .gps-grande.sec { background: var(--sf-2); color: var(--tx); border: 1px solid var(--bd-sutil); box-shadow: none; }
+.ei-descanso[aria-pressed='true'] { background: var(--ac-soft); color: var(--tx); border-color: var(--ac); }
+.puesto { background: var(--ac-soft) !important; color: var(--tx) !important; border-color: var(--ac) !important; }

@@ -144,7 +144,7 @@ export default function MotorGps() {
         <span className="gps-rotulo">Caminata / Bicicleta con GPS</span>
         <div className="gps-acciones">
           <button type="button" className="pri gps-grande" disabled aria-describedby="gps-web-nota">Caminata</button>
-          <button type="button" className="pri gps-grande" disabled aria-describedby="gps-web-nota">Bicicleta</button>
+          <button type="button" className="gps-grande sec" disabled aria-describedby="gps-web-nota">Bicicleta</button>
         </div>
         <p id="gps-web-nota" className="mu gps-nota">
           Con pantalla apagada registra en la app Android (APK). En la web contá pasos abajo, con la pantalla encendida.
@@ -233,12 +233,12 @@ export default function MotorGps() {
               onClick={() => actuar(() => motor.iniciar('caminata'), 'Registrando caminata. Podés apagar la pantalla.')}>
               Empezar caminata
             </button>
-            <button type="button" className="pri gps-grande" disabled={ocupado}
+            <button type="button" className="gps-grande sec" disabled={ocupado}
               onClick={() => actuar(() => motor.iniciar('bicicleta'), 'Registrando bicicleta. Podés apagar la pantalla.')}>
               Empezar bicicleta
             </button>
           </div>
-          <label className="mu">
+          <label className="mu check">
             <input type="checkbox" checked={instrumento} onChange={e => cambiarFlag(e.target.checked)} />{' '}
             Pantalla Instrumento (se aplica antes de grabar)
           </label>
