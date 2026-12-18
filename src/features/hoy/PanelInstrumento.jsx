@@ -240,7 +240,7 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
             key={tipo}
             type="button"
             className={'inst-acceso ' + (i === 0 ? 'main' : 'sec') + (grabando === tipo ? ' rec' : '')}
-            onClick={onActividad}
+            onClick={() => onActividad(tipo)}
           >
             <Icono n={tipo} tam={26} />{' '}
             {grabando === tipo

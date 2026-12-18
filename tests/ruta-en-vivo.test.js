@@ -19,6 +19,7 @@ import {controlesGps} from '../src/domain/instrumento.js'
 
 const leer = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 const motor = leer('src/features/actividad/MotorGps.jsx')
+const rutaVisual = leer('src/ui/RutaVisual.jsx')
 
 // Puntos hacia el norte: 0,00001° de latitud ≈ 1,11 m.
 const M_POR_1E5 = 1.1119
@@ -73,25 +74,25 @@ test('R2 dominio: sin ventana suficiente actual null (calculando); en pausa tamp
 })
 
 test('R1 render/fuente: ruta en vivo sobre calc.segs, mapa con consentimiento o trazo con aviso', () => {
-  assert.match(motor, /import MapaOsm from '\.\.\/\.\.\/ui\/MapaOsm'/)
-  assert.match(motor, /import TrazoSvg from '\.\.\/\.\.\/ui\/TrazoSvg'/)
-  assert.match(motor, /cfg\(CLAVE_MAPA\) === '1'/)
-  assert.match(motor, /<RutaVisual segs=\{calc\.segs\} enVivo etiqueta="Ruta en vivo/)
-  assert.match(motor, /Esperando señal GPS… la ruta aparece acá con el primer punto/)
-  assert.match(motor, /Trazo sin mapa: el mapa de OpenStreetMap está apagado/)
-  assert.match(motor, /Sin conexión el trazo sigue igual/)
-  // M2 · enVivo: posición actual; resumen: final de la ruta.
-  assert.match(motor, /enVivo \? 'El punto lleno es tu posición actual\.' : 'El punto lleno es el final de la ruta\.'/)
-  assert.match(motor, /<RutaVisual segs=\{resumen\.segs\} etiqueta=/) // resumen sin enVivo
+  assert.match(rutaVisual, /import MapaOsm from '\.\/MapaOsm'/)
+  assert.match(rutaVisual, /import TrazoSvg from '\.\/TrazoSvg'/)
+  assert.match(rutaVisual, /leerMapaPermitido/)
+  assert.match(leer('src/ui/consentimientoMapa.js'), /CLAVE_MAPA.*=== '1'/)
+  assert.match(motor, /<RutaVisual segs=\{calc\.segs\} enVivo ritmoMedioSegKm=/)
+  assert.match(rutaVisual, /Esperando señal GPS… la ruta aparece acá con el primer punto/)
+  assert.match(rutaVisual, /Trazo sin mapa: se guarda igual/)
+  assert.match(rutaVisual, /Sin conexión el trazo sigue igual/)
+  assert.match(rutaVisual, /enVivo \? 'El punto lleno es tu posición actual\.' : 'El punto lleno es el final de la ruta\.'/)
+  assert.match(motor, /<RutaVisual segs=\{resumen\.segs\} ritmoMedioSegKm=/) // resumen sin enVivo
   // La ruta en vivo va dentro del bloque de sesión abierta (activa/pausada).
   assert.ok(motor.indexOf('abierta && calc') < motor.indexOf('Ruta en vivo: el punto lleno'))
 })
 
 test('R2 render/fuente: cuatro celdas rotuladas junto a Tiempo, calculando sin dato', () => {
-  for (const rotulo of ['Tiempo', 'Ritmo actual', 'Ritmo medio', 'Velocidad actual', 'Velocidad media'])
+  for (const rotulo of ['Tiempo', 'Ritmo actual', 'Ritmo medio'])
     assert.match(motor, new RegExp(`gps-rotulo">${rotulo}<`))
   assert.match(motor, /<DatoVivo texto=\{formatoRitmoVivo\(metricas\.ritmoActualSegKm\)\} \/>/)
-  assert.match(motor, /<DatoVivo texto=\{formatoVelocidadViva\(metricas\.velocidadMediaKmh\)\} \/>/)
+  assert.match(motor, /Velocidad \(secundaria\): \{formatoVelocidadViva\(metricas\.velocidadActualKmh\)/)
   // I6 · unidad en small y calculando sin unidad
   assert.match(motor, /<small>\{texto\.slice\(corte \+ 1\)\}<\/small>/)
   assert.match(motor, /if \(!texto\) return <div className="gps-dato">calculando<\/div>/)
@@ -113,7 +114,7 @@ test('R3 dominio+fuente: hold 1200 ms, toque corto no, solo en pausa, hoja intac
   assert.match(motor, /e\.key === 'Enter' \|\| e\.key === ' '\) && !e\.repeat/)
   assert.match(motor, /aria-describedby=\{`gps-hold-hint/)
   assert.match(motor, /id="gps-hold-hint"/)
-  assert.match(motor, /Todavía no: mantené apretado/)
+  assert.match(motor, /Cancelado · mantené 1,2 s para terminar/)
   assert.match(motor, /gps-hold-relleno/)
   assert.match(leer('src/features/actividad/actividad-instrumento.css'), /\.gps-hold \{[^}]*min-height: 56px/)
   // La hoja de recuperación es otro flujo: sigue con toque simple.
@@ -171,13 +172,13 @@ test('R6 acceso rápido caminata/bici en Hoy, orden personalizable (propuesta 9,
   assert.match(panel, /'Bicicleta'/)
 })
 
-test('versión 0.57.0 entrega 56 en package y lock', () => {
+test('versión 0.58.0 entrega 57 en package y lock', () => {
   const pkg = JSON.parse(leer('package.json')),
     lock = JSON.parse(leer('package-lock.json'))
-  assert.equal(pkg.version, '0.57.0')
-  assert.equal(pkg.entrega, '56')
-  assert.equal(lock.version, '0.57.0')
-  assert.equal(lock.packages[''].version, '0.57.0')
+  assert.equal(pkg.version, '0.58.0')
+  assert.equal(pkg.entrega, '57')
+  assert.equal(lock.version, '0.58.0')
+  assert.equal(lock.packages[''].version, '0.58.0')
 })
 
 // ---------- Correcciones auditoría agy ciega 6,0 (B1/B2/I1-I6/M1-M4) ----------

@@ -25,7 +25,7 @@ test('M1: ninguna ruta del panel inicia grabación; los accesos solo navegan', (
   assert.match(panel, /liveQuery\(\(\) =>[\s\S]*sesionesGps\.where\('estado'\)\.anyOf\(\['activa', 'pausada'\]\)/)
   assert.match(panel, /onClick=\{onActividad\}/)
   const hoy = leer('src/features/hoy/Hoy.jsx')
-  assert.match(hoy, /<PanelInstrumento\s+onActividad=\{\(\) => \{ setMasAb\(true\); setPedir/)
+  assert.match(hoy, /<PanelInstrumento\s+onActividad=\{tipo => \{ if \(tipo\) setTipoActividad\(tipo\); setMasAb\(true\); setPedir/)
   // pase premium: panel primero, sin teselas, y cada fila con la acción de su tesela
   assert.ok(hoy.indexOf('<PanelInstrumento') < hoy.indexOf('<Preparacion'))
   assert.doesNotMatch(hoy, /className="teselas"|Tesela/)

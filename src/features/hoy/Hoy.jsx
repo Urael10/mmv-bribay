@@ -51,6 +51,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
     [aguaAb, setAguaAb] = useState(false),
     [suAb, setSuAb] = useState(false),
     [masAb, setMasAb] = useState(false),
+    [tipoActividad, setTipoActividad] = useState(null),
     [cargado, setCargado] = useState(false), // la fila de hoy ya se leyó de la base (antes no se festeja nada)
     [reinicio, setReinicio] = useState(null), // lo que había antes de «Reiniciar», para deshacerlo sin preguntar
     [pedir, setPedir] = useState({id: '', n: 0}), // a qué bloque del check-in llevar (sube con cada pedido)
@@ -171,7 +172,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
     <div className="bento hoy">
       {/* Primer bloque de Hoy: el panel Instrumento manda; sus filas hacen lo que hacían las teselas */}
       <PanelInstrumento
-        onActividad={() => { setMasAb(true); setPedir(p => ({id: 'hoy-mas', n: p.n + 1})) }}
+        onActividad={tipo => { if (tipo) setTipoActividad(tipo); setMasAb(true); setPedir(p => ({id: 'hoy-mas', n: p.n + 1})) }}
         onComidas={onComidas}
         onAgua={() => {
           setAguaAb(true)
@@ -373,7 +374,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
         </section>
       </Pleg>
       <Pleg id="hoy-mas" titulo="Actividad y cuerpo" resumen="Pasos y rutas" abierto={masAb} onCambio={setMasAb}>
-        <ActividadFisica onVerRutas={onRutas} />
+        <ActividadFisica onVerRutas={onRutas} tipoGps={tipoActividad} />
         <TarjetaCuerpo />
       </Pleg>
       </div>

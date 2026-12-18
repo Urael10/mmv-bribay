@@ -1,4 +1,4 @@
-// Igual a la maqueta Instrumento (v0.54.0 · entrega 53; versión vigente 0.57.0 entrega 56): Hoy y Actividad con
+// Igual a la maqueta Instrumento (v0.54.0 · entrega 53; versión vigente 0.58.0 entrega 57): Hoy y Actividad con
 // los valores exactos de la maqueta aprobada. Solo presentación: la lógica A′
 // (siguiente paso, slot, estados lento/fallo) no cambia.
 import test from 'node:test'
@@ -70,12 +70,12 @@ test('Actividad mismo sistema: botones 64px sin glow, pasos hero 62px', () => {
   assert.match(css, /\.hoy \.pasos-inst \.pasos-n \{ font-size: 62px/)
 })
 
-test('lógica A′ intacta y versión 0.57.0 entrega 56', () => {
+test('lógica A′ intacta y versión 0.58.0 entrega 57', () => {
   assert.match(hoy, /ctaEntreno\(\{enCurso: enCursoSlot/)
   assert.match(panel, /setTimeout\(\(\) => \{ if \(vigente\) setSinDato\(true\) \}, 3000\)/)
   const pkg = JSON.parse(leer('package.json'))
-  assert.equal(pkg.version, '0.57.0')
-  assert.equal(pkg.entrega, '56')
+  assert.equal(pkg.version, '0.58.0')
+  assert.equal(pkg.entrega, '57')
 })
 
 // Auditoría ciega Antigravity 6,5/10 sobre este diff: B1-B4, I1-I4, M1-M4.

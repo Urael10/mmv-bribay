@@ -1,4 +1,4 @@
-// Propuesta 9,5 (v0.57.0 · entrega 56): historial, origen, foto sin tipear y
+// Propuesta 9,5 (v0.58.0 · entrega 57): historial, origen, foto sin tipear y
 // los cinco nuevos (cierre, EMOM adaptable, porción, semana, orden de Hoy).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -220,11 +220,11 @@ test('pantallas: historial, switches NUEVO, tabs y Deshacer sin confirm nuevo', 
   assert.match(css, /prefers-reduced-motion/)
 })
 
-test('versión 0.57.0 entrega 56 en package y lock', () => {
+test('versión 0.58.0 entrega 57 en package y lock', () => {
   const pkg = JSON.parse(leer('package.json')),
     lock = JSON.parse(leer('package-lock.json'))
-  assert.equal(pkg.version, '0.57.0')
-  assert.equal(pkg.entrega, '56')
-  assert.equal(lock.version, '0.57.0')
-  assert.equal(lock.packages[''].version, '0.57.0')
+  assert.equal(pkg.version, '0.58.0')
+  assert.equal(pkg.entrega, '57')
+  assert.equal(lock.version, '0.58.0')
+  assert.equal(lock.packages[''].version, '0.58.0')
 })

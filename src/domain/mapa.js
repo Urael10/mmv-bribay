@@ -4,7 +4,7 @@
 // Privacidad: pedir una tesela le dice al servidor de OpenStreetMap qué zona estás mirando. Por eso el
 // mapa es opcional (apagado por defecto, se activa en Ajustes) y solo se pide al tocar «Ver sobre el
 // mapa». Esta es la ÚNICA ubicación del código que conoce la dirección del servidor de teselas.
-import {descompactar} from './rutas.js'
+import {descompactar, tramosRitmo} from './rutas.js'
 
 export const MAPA_CFG = {
   tile: 256, // px por tesela
@@ -126,6 +126,7 @@ export function vistaMapa(segs, {ancho = 320, alto = 220, margen = MAPA_CFG.marg
     z,
     teselas,
     paths,
+    tramos: tramosRitmo(segs, xy),
     inicio: xy(todos[0]),
     fin: xy(ultimo[ultimo.length - 1])
   }

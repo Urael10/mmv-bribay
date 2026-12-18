@@ -5,6 +5,7 @@
 // Sin coordenadas fuera del dispositivo: acá solo entran agregados y trazos
 // locales que nunca salen de la pantalla.
 import {distanciaM} from './actividad.js'
+import {parciales, distanciaRutaM} from './rutas.js'
 
 export const VENTANA_ACTUAL_MS = 30000 // ventana corta del valor actual
 export const MIN_DT_ACTUAL_SEG = 10 // menos que esto: «calculando»
@@ -131,3 +132,26 @@ export function compararSalida({tipo, ritmoMedioSegKm, rutas = [], excluirId = n
 // Un toque corto nunca termina; el progreso rellena el botón.
 export const debeTerminarHold = ms => Number.isFinite(ms) && ms >= HOLD_MS
 export const progresoHold = ms => Math.max(0, Math.min(1, (Number.isFinite(ms) ? ms : 0) / HOLD_MS))
+
+// B (0.58) · Hoja deslizable: detalle por km. Kilómetros completos con su
+// ritmo y el km en curso como parcial (metros recorridos, sin ritmo
+// inventado). Sin km completo todavía, solo el parcial si hay ≥50 m.
+export function detallePorKm(segs = []) {
+  const completos = parciales(segs || [])
+  const filas = completos.map((seg, i) => ({km: i + 1, seg, ritmoSegKm: seg, parcial: false}))
+  const resto = Math.round(distanciaRutaM(segs || []) - completos.length * 1000)
+  if (resto >= 50) filas.push({km: completos.length + 1, metros: resto, ritmoSegKm: null, parcial: true})
+  return filas
+}
+
+// Ritmo relativo a la media de la salida: puntaje 0-100 para la escala
+// rojo→lima (más rápido que la media = puntaje alto) y grosor 4-8 px en el
+// mismo sentido, para que el ritmo se lea sin depender del color.
+export function puntajeRitmo(ritmoSegKm, medioSegKm) {
+  if (!(ritmoSegKm > 0) || !(medioSegKm > 0)) return null
+  return Math.max(0, Math.min(100, Math.round(50 + ((medioSegKm - ritmoSegKm) / medioSegKm) * 150)))
+}
+export function grosorRitmo(ritmoSegKm, medioSegKm) {
+  const p = puntajeRitmo(ritmoSegKm, medioSegKm)
+  return p == null ? 5 : Math.round((4 + (p / 100) * 4) * 10) / 10
+}

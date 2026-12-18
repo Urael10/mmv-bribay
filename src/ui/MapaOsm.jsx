@@ -3,8 +3,12 @@
 // monta es responsable de haber pedido el consentimiento (Ajustes + botón «Ver sobre el mapa»).
 import {useMemo, useState} from 'react'
 import {vistaMapa, ATRIBUCION, MAPA_CFG} from '../domain/mapa'
+import {puntajeRitmo, grosorRitmo} from '../domain/rutaEnVivo'
+import {colorValor} from '../domain/colorValor'
+import useTemaClaro from './useTemaClaro'
 
-export default function MapaOsm({segs, ancho = 320, alto = 220, etiqueta = 'Trazo sobre el mapa'}) {
+export default function MapaOsm({segs, ancho = 320, alto = 220, etiqueta = 'Trazo sobre el mapa', ritmoMedioSegKm = null}) {
+  const claro = useTemaClaro()
   const v = useMemo(() => vistaMapa(segs, {ancho, alto}), [segs, ancho, alto])
   // I1 · Fallas por conjunto de teselas: al cambiar el conjunto (la ruta crece
   // y cambia el encuadre) el conteo arranca de cero; las de un conjunto viejo
@@ -47,12 +51,28 @@ export default function MapaOsm({segs, ancho = 320, alto = 220, etiqueta = 'Traz
           />
         ))}
         <svg className="mapa-trazo" viewBox={v.viewBox} aria-hidden="true">
-          {v.paths.map((d, i) => (
-            <path key={'b' + i} className="mapa-borde" d={d} />
-          ))}
-          {v.paths.map((d, i) => (
-            <path key={'l' + i} className="mapa-linea" d={d} />
-          ))}
+          {ritmoMedioSegKm > 0 && v.tramos?.length ? (
+            <>
+              {v.tramos.map((tr, i) => (
+                <path key={'h' + i} d={tr.d} fill="none" stroke="var(--trazo-halo)" strokeOpacity=".35" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" strokeWidth={grosorRitmo(tr.ritmoSegKm, ritmoMedioSegKm) + 8} />
+              ))}
+              {v.tramos.map((tr, i) => (
+                <path key={'b' + i} d={tr.d} fill="none" stroke="var(--trazo-borde)" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" strokeWidth={grosorRitmo(tr.ritmoSegKm, ritmoMedioSegKm) + 4} />
+              ))}
+              {v.tramos.map((tr, i) => (
+                <path key={'c' + i} d={tr.d} fill="none" stroke={colorValor(puntajeRitmo(tr.ritmoSegKm, ritmoMedioSegKm), claro) || 'var(--ac)'} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" strokeWidth={grosorRitmo(tr.ritmoSegKm, ritmoMedioSegKm)} />
+              ))}
+            </>
+          ) : (
+            <>
+              {v.paths.map((d, i) => (
+                <path key={'b' + i} className="mapa-borde" d={d} />
+              ))}
+              {v.paths.map((d, i) => (
+                <path key={'l' + i} className="mapa-linea" d={d} />
+              ))}
+            </>
+          )}
           <circle className="trazo-ini" cx={v.inicio.x} cy={v.inicio.y} r="5" />
           <circle className="trazo-fin" cx={v.fin.x} cy={v.fin.y} r="5" />
         </svg>

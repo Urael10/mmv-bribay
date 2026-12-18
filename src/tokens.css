@@ -18,6 +18,8 @@
   --ln: #2e353d; /* separadores decorativos (no marcan nada tocable) */
   --bd: #828b95; /* borde de todo control tocable o campo (≥ 3:1) */
   --canal-on: #b8ff00; --canal-off: #26301f; /* canal segmentado sin degradé */
+  --trazo-halo: #f2f7ee; --trazo-borde: #050805;
+  --valor-100: #b8ff00; --valor-85: #8ee63a; --valor-75: #d7e021; --valor-60: #ffb020; --valor-40: #ff7a1a; --valor-0: #ff4d4d;
   --pista: #767f89; /* pista vacía de los anillos: visible con el anillo en 0 (≥ 3:1 sobre --bg) */
 
   /* Texto */

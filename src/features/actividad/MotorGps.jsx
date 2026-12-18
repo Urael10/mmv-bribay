@@ -1,12 +1,11 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
-import {db, hoy, cfg} from '../../data/db'
+import {db, hoy} from '../../data/db'
 import {gpsNativo} from '../../platform/gpsNativo'
 import {crearMotorGps} from '../../services/motorGps'
 import {calcularMotorGps, estadoSenalGps} from '../../domain/motorGps'
 import {armarRuta, RUTA_CFG} from '../../domain/rutas'
 import {guardarRutaMotor, agregadosComparacionRuta} from '../../data/rutas'
 import {flagInstrumentoGps, controlesGps, puedeGuardarGps, senalHonesta, checkpointGps, recuperacionGps} from '../../domain/instrumento'
-import {CLAVE_MAPA} from '../../domain/mapa'
 import {
   metricasEnVivo,
   compararSalida,
@@ -16,52 +15,8 @@ import {
   debeTerminarHold,
   progresoHold
 } from '../../domain/rutaEnVivo'
-import MapaOsm from '../../ui/MapaOsm'
-import TrazoSvg from '../../ui/TrazoSvg'
+import RutaVisual, {HojaKm} from '../../ui/RutaVisual'
 import './actividad-instrumento.css'
-
-// R1/R4 · Ruta visible durante la grabación y en el resumen: mapa OSM solo
-// con el consentimiento guardado (Ajustes); si no, trazo SVG sin teselas con
-// el aviso en llano. Sin puntos todavía, estado honesto, nunca hueco vacío.
-// El punto lleno es la posición actual en vivo y el final en el resumen
-// (prop enVivo). Sin conexión el trazo sigue: no depende de la red.
-function RutaVisual({segs, etiqueta, enVivo = false}) {
-  // M2 · En vivo el punto lleno es la posición actual; en el resumen es el final.
-  const textoPunto = enVivo ? 'El punto lleno es tu posición actual.' : 'El punto lleno es el final de la ruta.'
-  const hayPuntos = (segs || []).some(g => g?.length)
-  if (!hayPuntos)
-    return (
-      <div className="gps-ruta-vacia" role="status">
-        Esperando señal GPS… la ruta aparece acá con el primer punto.
-      </div>
-    )
-  let mapaPermitido = false
-  try {
-    mapaPermitido = cfg(CLAVE_MAPA) === '1'
-  } catch {}
-  if (mapaPermitido)
-    return (
-      <div className="gps-ruta">
-        <MapaOsm segs={segs} ancho={320} alto={220} etiqueta={etiqueta} />
-        <small className="mu">{textoPunto}</small>
-      </div>
-    )
-  return (
-    <div className="gps-ruta">
-      <TrazoSvg
-        segs={segs}
-        ancho={320}
-        alto={220}
-        etiqueta={etiqueta}
-        className={enVivo ? 'gps-trazo gps-trazo-vivo' : 'gps-trazo'}
-      />
-      <small className="mu">
-        Trazo sin mapa: el mapa de OpenStreetMap está apagado (se activa en Ajustes › Mapa de las
-        rutas). {textoPunto} Sin conexión el trazo sigue igual.
-      </small>
-    </div>
-  )
-}
 
 // I6 · Dato con la unidad en <small>: el número manda y «min/km» no fuerza
 // el ancho de la celda a 320 px. Sin dato, «calculando» sin unidad.
@@ -95,6 +50,7 @@ function BotonTerminarHold({disabled, onTerminar, extraDescribedBy}) {
   const confirmarRef = useRef(null)
   const devolverFocoRef = useRef(false)
   const inicioRef = useRef(null)
+  const cancelTimerRef = useRef(null)
   const timerRef = useRef(null)
   const hechoRef = useRef(false)
   const montadoRef = useRef(true)
@@ -108,6 +64,7 @@ function BotonTerminarHold({disabled, onTerminar, extraDescribedBy}) {
     return () => {
       montadoRef.current = false
       limpiar()
+      if (cancelTimerRef.current) clearTimeout(cancelTimerRef.current)
     }
   }, [limpiar])
   useEffect(() => {
@@ -145,6 +102,7 @@ function BotonTerminarHold({disabled, onTerminar, extraDescribedBy}) {
   }
   const empezar = () => {
     if (disabled || inicioRef.current !== null || hechoRef.current) return
+    if (cancelTimerRef.current) { clearTimeout(cancelTimerRef.current); cancelTimerRef.current = null }
     setAvisoCorto(false)
     inicioRef.current = Date.now()
     timerRef.current = setInterval(() => {
@@ -162,7 +120,12 @@ function BotonTerminarHold({disabled, onTerminar, extraDescribedBy}) {
     const ms = Date.now() - inicioRef.current
     limpiar()
     setProgreso(0)
-    if (!debeTerminarHold(ms)) setAvisoCorto(true) // toque corto: no termina
+    if (!debeTerminarHold(ms)) {
+      // Cancelación visible 1,8 s; si vuelve a mantener antes, empezar() limpia el timer.
+      setAvisoCorto(true)
+      if (cancelTimerRef.current) clearTimeout(cancelTimerRef.current)
+      cancelTimerRef.current = setTimeout(() => { cancelTimerRef.current = null; setAvisoCorto(false) }, 1800)
+    }
   }
   return (
     <>
@@ -198,14 +161,14 @@ function BotonTerminarHold({disabled, onTerminar, extraDescribedBy}) {
         onBlur={soltar}
       >
         <span className="gps-hold-relleno" style={{width: `${Math.round(progreso * 100)}%`}} aria-hidden="true" />
-        <span className="gps-hold-texto">Terminar y guardar</span>
+        <span className="gps-hold-texto">{progreso > 0 ? `Soltá para cancelar · ${Math.round(progreso * 100)}%` : 'Terminar y guardar'}</span>
       </button>
       {/* role=status montado desde el inicio: si aparece recién con el aviso,
           el lector de pantalla puede no anunciar el cambio. */}
       <p id="gps-hold-hint" className="mu gps-nota" role="status">
         {avisoCorto
-          ? `Todavía no: mantené apretado ${(HOLD_MS / 1000).toFixed(1).replace('.', ',')} segundos para terminar, o usá «Terminar sin mantener apretado».`
-          : `Mantené apretado ${(HOLD_MS / 1000).toFixed(1).replace('.', ',')} segundos para terminar (o Enter/Espacio).`}
+          ? 'Cancelado · mantené 1,2 s para terminar, o usá «Terminar sin mantener apretado».'
+          : 'Mantené 1,2 s para terminar · soltar cancela (o Enter/Espacio).'}
       </p>
       {!confirmando ? (
         <button
@@ -253,7 +216,7 @@ function BotonTerminarHold({disabled, onTerminar, extraDescribedBy}) {
 
 // Motor GPS nativo (APK): caminata/bicicleta con pantalla apagada.
 // La fuente es el registro nativo paginado; esta pantalla solo observa la sesión.
-export default function MotorGps() {
+export default function MotorGps({tipoInicial = null}) {
   const [sesion, setSesion] = useState(null)
   const [puntos, setPuntos] = useState([])
   const [mensaje, setMensaje] = useState('')
@@ -392,15 +355,16 @@ export default function MotorGps() {
   }
 
   if (!nativo) {
+    // B (0.58): Caminata/Bici de Hoy aterrizan acá con su tipo; en web el
+    // mapa/trazo en vivo vive en el conteo de abajo (pantalla encendida).
     return (
-      <section className="gps-inst gps-web">
-        <span className="gps-rotulo">Caminata / Bicicleta con GPS</span>
-        <div className="gps-acciones">
-          <button type="button" className="pri gps-grande" disabled aria-describedby="gps-web-nota">Caminata</button>
-          <button type="button" className="gps-grande sec" disabled aria-describedby="gps-web-nota">Bicicleta</button>
-        </div>
+      <section className="gps-inst gps-web" id="gps-motor" aria-label="Caminata y bicicleta con GPS">
+        <span className="gps-rotulo">
+          {tipoInicial === 'bicicleta' ? 'Bicicleta con GPS' : tipoInicial === 'caminata' ? 'Caminata con GPS' : 'Caminata / Bicicleta con GPS'}
+        </span>
+        <RutaVisual segs={[]} enVivo etiqueta="Ruta en vivo" />
         <p id="gps-web-nota" className="mu gps-nota">
-          Con pantalla apagada registra en la app Android (APK). En la web contá pasos abajo, con la pantalla encendida.
+          En la web la ruta se ve en vivo contando abajo, con la pantalla encendida. Con pantalla apagada registra en la app Android (APK).
         </p>
       </section>
     )
@@ -491,7 +455,7 @@ export default function MotorGps() {
     try { localStorage.setItem('mv_instrumento_gps', v ? '1' : '0') } catch {}
   }
   return (
-    <section className={instrumento ? 'gps-inst' : undefined}>
+    <section className={instrumento ? 'gps-inst' : undefined} id="gps-motor">
       <h3>Caminata / Bicicleta con GPS</h3>
       <p className="mu gps-nota">Pantalla apagada OK. Batería de MMV en «Sin restricciones».</p>
       {mensaje && <p role="status">{mensaje}</p>}
@@ -530,7 +494,8 @@ export default function MotorGps() {
       {resumen && !abierta && (
         <div className="gps-hoja" role="region" aria-label="Resumen de la salida">
           <b role="status">Resumen · {resumen.tipo === 'bicicleta' ? 'Bicicleta' : 'Caminata'}</b>
-          <RutaVisual segs={resumen.segs} etiqueta="Ruta de la salida que acabás de terminar" />
+          <RutaVisual segs={resumen.segs} ritmoMedioSegKm={resumen.ritmoMedioSegKm} etiqueta="Ruta de la salida que acabás de terminar" />
+          <HojaKm segs={resumen.segs} />
           <span>
             {resumen.km} km · {resumen.tiempo}
             {resumen.ritmoMedio ? ` · ritmo medio ${resumen.ritmoMedio}` : ''}
@@ -555,14 +520,12 @@ export default function MotorGps() {
       {!abierta && !resumen && (
         <>
           <div className="gps-acciones">
-            <button type="button" className="pri gps-grande" disabled={ocupado}
-              onClick={() => actuar(() => motor.iniciar('caminata'), 'Registrando caminata. Podés apagar la pantalla.')}>
-              Empezar caminata
-            </button>
-            <button type="button" className="gps-grande sec" disabled={ocupado}
-              onClick={() => actuar(() => motor.iniciar('bicicleta'), 'Registrando bicicleta. Podés apagar la pantalla.')}>
-              Empezar bicicleta
-            </button>
+            {(tipoInicial === 'bicicleta' ? ['bicicleta', 'caminata'] : ['caminata', 'bicicleta']).map((t, i) => (
+              <button key={t} type="button" className={(i === 0 ? 'pri ' : 'sec ') + 'gps-grande'} disabled={ocupado}
+                onClick={() => actuar(() => motor.iniciar(t), t === 'bicicleta' ? 'Registrando bicicleta. Podés apagar la pantalla.' : 'Registrando caminata. Podés apagar la pantalla.')}>
+                Empezar {t}
+              </button>
+            ))}
           </div>
           <label className="mu check">
             <input type="checkbox" checked={instrumento} onChange={e => cambiarFlag(e.target.checked)} />{' '}
@@ -577,14 +540,17 @@ export default function MotorGps() {
             <span className="mu">{sesion.estado}{recuperada?.pausaLarga ? ' · pausa larga' : ''}</span>
           </div>
           <div className="gps-dist" aria-label={`Distancia ${km} kilómetros`}>{km} <small>km</small></div>
-          <RutaVisual segs={calc.segs} enVivo etiqueta="Ruta en vivo: el punto lleno es tu posición actual" />
+          <RutaVisual segs={calc.segs} enVivo ritmoMedioSegKm={metricas.ritmoMedioSegKm} etiqueta="Ruta en vivo: el punto lleno es tu posición actual" />
+          <HojaKm segs={calc.segs} />
           <div className="gps-fila">
             <div className="gps-celda-ancha"><div className="gps-rotulo">Tiempo</div><div className="gps-dato">{tiempo}</div></div>
             <div><div className="gps-rotulo">Ritmo actual</div><DatoVivo texto={formatoRitmoVivo(metricas.ritmoActualSegKm)} /></div>
             <div><div className="gps-rotulo">Ritmo medio</div><DatoVivo texto={formatoRitmoVivo(metricas.ritmoMedioSegKm)} /></div>
-            <div><div className="gps-rotulo">Velocidad actual</div><DatoVivo texto={formatoVelocidadViva(metricas.velocidadActualKmh)} /></div>
-            <div><div className="gps-rotulo">Velocidad media</div><DatoVivo texto={formatoVelocidadViva(metricas.velocidadMediaKmh)} /></div>
           </div>
+          <p className="mu gps-vel-sec">
+            Velocidad (secundaria): {formatoVelocidadViva(metricas.velocidadActualKmh) || 'calculando'}
+            {formatoVelocidadViva(metricas.velocidadMediaKmh) ? ` · media ${formatoVelocidadViva(metricas.velocidadMediaKmh)}` : ''}
+          </p>
           <p className={honesta.punteado ? 'gps-punteado' : 'mu'} role="status">{honesta.texto} {senal.texto}</p>
           {ctl.pausar && (
             <button type="button" className="gps-pausar" disabled={ocupado}

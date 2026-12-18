@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom'
 import {db, hoy, cfg, setCfg} from '../../data/db'
 import {sumaDias} from '../../domain/stats'
 import NavFecha from '../../ui/NavFecha'
-import TrazoSvg from '../../ui/TrazoSvg'
+import RutaVisual, {HojaKm} from '../../ui/RutaVisual'
 import CanalSegmentado from '../../ui/CanalSegmentado'
 import Icono from '../../ui/Icono'
 import {
@@ -29,6 +29,7 @@ import {
 } from '../../domain/actividad'
 import {leerGasto} from '../../data/gasto'
 import MotorGps from './MotorGps'
+import {metricasEnVivo, formatoVelocidadViva} from '../../domain/rutaEnVivo'
 import './actividad-instrumento.css'
 import {gastoDia, kcalDeActividad, textoKcal, AVISO_GASTO} from '../../domain/gasto'
 
@@ -599,7 +600,9 @@ function ConteoPasos({total, fecha, activo, promedio, onActivoChange, onGuardar,
       etiqueta: resumenBolsillo({
         pasosHoy, meta: ef.valor, sesion: sesionVivo, km: formatoKm(gps.m), tiempo: formatoReloj(tiempoSeg),
         ritmo: ritmoTxt, pausada: manual
-      })
+      }),
+      segsVivo: activo && usarGps ? segsVivo : null,
+      ritmoMedioSegKm: metricasEnVivo({segs: segsVivo, distanciaMedidaM: gps.m, tiempoMovimientoSeg: tiempoSeg, enPausa: manual}).ritmoMedioSegKm
     }
   return (
     <>
@@ -704,8 +707,19 @@ function ConteoPasos({total, fecha, activo, promedio, onActivoChange, onGuardar,
           {senal.id === 'debil' ? ' (salí a cielo abierto para mejorar la precisión)' : ''}
         </small>
       )}
-      {activo && usarGps && guardarRutaSt && totalPuntos(segsVivo) >= 2 && (
-        <TrazoSvg segs={segsVivo} ancho={320} alto={160} className="trazo-vivo" etiqueta="Trazo del recorrido en curso" />
+      {activo && usarGps && (
+        <>
+          <RutaVisual
+            segs={segsVivo}
+            enVivo
+            ritmoMedioSegKm={vistaBolsillo.ritmoMedioSegKm}
+            etiqueta="Ruta en vivo: el punto lleno es tu posición actual"
+          />
+          <HojaKm segs={segsVivo} />
+          <p className="mu gps-vel-sec">
+            Velocidad (secundaria): {formatoVelocidadViva(gps.m > 0 && tiempoSeg > 0 ? (gps.m / tiempoSeg) * 3.6 : null) || 'calculando'}
+          </p>
+        </>
       )}
       <details>
         <summary><small className="mu">Ajustes del conteo</small></summary>
@@ -770,7 +784,7 @@ function ConteoPasos({total, fecha, activo, promedio, onActivoChange, onGuardar,
   )
 }
 
-export default function ActividadFisica({onVerRutas}) {
+export default function ActividadFisica({onVerRutas, tipoGps = null}) {
   const [fecha, setFecha] = useState(hoy()),
     [conteoActivo, setConteoActivo] = useState(activoHoy),
     [total, setTotal] = useState(''),
@@ -864,6 +878,7 @@ export default function ActividadFisica({onVerRutas}) {
     setActividades(a => a.filter(x => x.id !== id))
   }
 
+  useEffect(() => { if (tipoGps) setTipo(tipoGps) }, [tipoGps])
   const resumen = resumenActividades(actividades)
   const gasto = baseGasto ? gastoDia({fecha, ...baseGasto}) : null
 
@@ -881,7 +896,7 @@ export default function ActividadFisica({onVerRutas}) {
         onSiguiente={() => setFecha(f => sumaDias(f, 1))}
         extra={fecha !== hoy() && <button className="ghost mini" disabled={conteoActivo || cargando} onClick={() => setFecha(hoy())}>Volver a hoy</button>}
       />
-      <MotorGps />
+      <MotorGps tipoInicial={tipoGps} />
       <ConteoPasos total={total} fecha={fecha} activo={conteoActivo} promedio={promedio} onActivoChange={setConteoActivo} onGuardar={guardarPasos} onSumar={sumarConteo} onSugerir={sugerir} onRuta={guardarRutaFila} cargando={cargando} />
       {errorCarga && <small role="alert" className="mu">{errorCarga}</small>}
       <h4 className="act-tit">Agregar actividad</h4>

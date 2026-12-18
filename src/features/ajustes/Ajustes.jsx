@@ -1,12 +1,12 @@
 import {useState, useEffect} from 'react'
 import {db, hoy, cfg, setCfg} from '../../data/db'
+import {leerMapaPermitido, guardarMapaPermitido, escucharMapaPermitido} from '../../ui/consentimientoMapa'
 import {exportar, restaurar, puedeCompartir, ultimoBackup, hayDatos, validarArchivoBackup} from '../../data/backup'
 import {archivos} from '../../platform/archivos'
 import {diasDesde} from '../../domain/backup'
 import {edadDe, proteinaObjetivo, ultima, PROT_KG} from '../../domain/cuerpo'
 import {probarIA} from '../../services/ia'
 import {avisoIA} from '../../domain/avisoIA'
-import {CLAVE_MAPA} from '../../domain/mapa'
 import {INFO, fechaBuild, buscarActualizacion, actualizarAhora} from '../../version'
 import Icono from '../../ui/Icono'
 import Recordatorios from '../recordatorios/Recordatorios'
@@ -350,7 +350,9 @@ function ProbarIA({modelo, onModelo}) {
 }
 
 function MapaRutas() {
-  const [on, setOn] = useState(cfg(CLAVE_MAPA) === '1')
+  const [on, setOn] = useState(leerMapaPermitido)
+  // Sincronizado con «Activar mapa» de la ruta y con otras pestañas.
+  useEffect(() => escucharMapaPermitido(setOn), [])
   return (
     <section>
       <h3>Mapa de las rutas</h3>
@@ -365,8 +367,7 @@ function MapaRutas() {
           type="checkbox"
           checked={on}
           onChange={e => {
-            setOn(e.target.checked)
-            setCfg(CLAVE_MAPA, e.target.checked ? '1' : '0')
+            guardarMapaPermitido(e.target.checked)
           }}
         />
         <span>Permitir el mapa de OpenStreetMap</span>

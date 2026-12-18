@@ -333,7 +333,8 @@ test('base de datos: importar guarda, no duplica y exporta todo', async () => {
 // ---------- Privacidad y estructura ----------
 test('el mapa está apagado por defecto y no viaja en el backup', () => {
   const aj = leer('src/features/ajustes/Ajustes.jsx')
-  assert.match(aj, /cfg\(CLAVE_MAPA\) === '1'/)
+  assert.match(aj, /leerMapaPermitido/)
+  assert.match(leer('src/ui/consentimientoMapa.js'), /CLAVE_MAPA\) === '1'/)
   assert.equal(CLAVE_MAPA, 'mapa_osm')
   const bk = leer('src/domain/backup.js')
   assert.ok(!bk.includes('mapa_osm'))
@@ -355,9 +356,10 @@ test('el mapa solo se monta tras el permiso de Ajustes (en rutas guardadas, adem
   const usos = archivos('src').filter(
     f => leer(f).includes('MapaOsm') && !f.endsWith('MapaOsm.jsx')
   )
-  assert.deepEqual(usos, ['src/features/actividad/MotorGps.jsx', 'src/features/rutas/Rutas.jsx'])
+  assert.deepEqual(usos, ['src/features/rutas/Rutas.jsx', 'src/ui/RutaVisual.jsx'])
   // Ruta en vivo (R1): mismo consentimiento guardado, sin él va trazo SVG.
-  assert.match(leer('src/features/actividad/MotorGps.jsx'), /cfg\(CLAVE_MAPA\) === '1'/)
+  assert.match(leer('src/ui/RutaVisual.jsx'), /leerMapaPermitido/)
+  assert.match(leer('src/ui/consentimientoMapa.js'), /CLAVE_MAPA.*=== '1'/)
 })
 
 test('la dirección del servidor de teselas vive solo en domain/mapa.js; el mapa lleva atribución', () => {

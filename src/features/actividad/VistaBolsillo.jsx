@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import CanalSegmentado from '../../ui/CanalSegmentado'
+import RutaVisual from '../../ui/RutaVisual'
 import Icono from '../../ui/Icono'
 
 // Barras de señal de GPS (decorativas: el texto al lado dice lo mismo). `barras`: 0 a 4.
@@ -69,7 +70,9 @@ export function VistaBolsillo({
   pausada,
   pausaTxt,
   pulso,
-  etiqueta
+  etiqueta,
+  segsVivo = null,
+  ritmoMedioSegKm = null
 }) {
   return (
     <div className={'bols' + (pausada ? ' pausada' : '')}>
@@ -95,6 +98,11 @@ export function VistaBolsillo({
         <CanalSegmentado total={Math.max(1, Math.ceil((meta || pasosHoy || 1000) / 1000))}
           hechos={Math.floor(pasosHoy / 1000)} etiqueta={etiqueta} />
       </div>
+      {segsVivo && (
+        <div className="bols-ruta">
+          <RutaVisual segs={segsVivo} enVivo alto={150} ritmoMedioSegKm={ritmoMedioSegKm} etiqueta="Ruta en vivo: el punto lleno es tu posición actual" />
+        </div>
+      )}
       <p className="bols-cam">
         Esta caminata <b className="mono">+{sesion.toLocaleString('es-AR')}</b> pasos
       </p>
