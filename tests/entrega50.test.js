@@ -147,7 +147,8 @@ test('encaje: solo platform importa @capacitor/haptics; el servicio y las pantal
 
 test('enganches: agua, pasos, sueño, check-in, comida, medida, actividad y fin de entreno', () => {
   const hoy = leer('src/features/hoy/Hoy.jsx')
-  for (const k of ["useMeta('agua'", "useMeta('pasos'", "useMeta('sueno'"]) assert.ok(hoy.includes(k), k)
+  for (const k of ["useMeta('agua'", "useMeta('sueno'"]) assert.ok(hoy.includes(k), k)
+  assert.ok(leer('src/features/hoy/PanelInstrumento.jsx').includes("useMeta('pasos'")) // pasos: el panel lee el dato al día
   assert.match(hoy, /sentir\('toque'\)/)
   assert.match(hoy, /sentir\('guardar'\)/)
   assert.match(hoy, /festejadaHoy\('agua'\)/)
@@ -166,9 +167,9 @@ test('ajuste: el nivel viaja en el backup y la clave de IA sigue sin viajar', ()
   assert.ok(!AJUSTES.includes('key'))
 })
 
-test('reglas fijas y documentación: Dexie v11, appId y esquema intactos, dependencia nueva coherente, versión vigente', () => {
+test('reglas fijas y documentación: Dexie v12, appId y esquema intactos, dependencia nueva coherente, versión vigente', () => {
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.match(leer('capacitor.config.ts'), /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
   const pkg = JSON.parse(leer('package.json')),

@@ -108,7 +108,7 @@ test('ida y vuelta incluye mv_metapasos, mv_alarmasueno y mv_ruta_ocultar="0" si
   assert.match(rutasUi, /localStorage\.getItem\('mv_ruta_ocultar'\)\s*!==\s*'0'/)
 })
 
-test('ida y vuelta completa con las 15 tablas pobladas usando funciones de la propia app', async () => {
+test('ida y vuelta completa con las 17 tablas pobladas usando funciones de la propia app', async () => {
   const {db, TABLAS, sembrar} = await import('../src/data/db.js')
   const {armarBackup, restaurar, validarArchivoBackup} = await import('../src/data/backup.js')
   const {agregar, registrarNombres} = await import('../src/data/biblioteca.js')
@@ -213,11 +213,15 @@ test('ida y vuelta completa con las 15 tablas pobladas usando funciones de la pr
   const rutaId = await guardarRuta(ruta)
   await db.actividades.add(armarActividad({fecha, tipo: 'caminata', minutos: 12, km: 1.2, rutaId}))
 
-  // 15. privado
+  // 15. sesionesGps + 16. puntosGps (motor GPS)
+  await db.sesionesGps.put({id: 'gps-test', estado: 'cerrada', tipo: 'caminata'})
+  await db.puntosGps.add({sessionId: 'gps-test', pointId: 1, latitude: -34.6, longitude: -58.38, time: t0, accuracy: 4})
+
+  // 17. privado
   const kPriv = await crearClave('frase real de prueba')
   await guardarMes(kPriv, '2026-11', ponerDia(bloqueVacio(), fecha, {man: true, dur: 2, lib: 4}))
 
-  // Verificar que todas las 15 tablas tienen datos reales antes de exportar
+  // Verificar que todas las 17 tablas tienen datos reales antes de exportar
   const antes = {}
   for (const t of TABLAS) {
     antes[t] = await db[t].toArray()

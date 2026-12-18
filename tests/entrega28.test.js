@@ -261,7 +261,7 @@ test('solo ui/pantallas.js importa las pantallas diferidas; nadie más las trae 
 })
 test('Hoy no arrastra Comidas, Coach ni Pilares: usa los archivos chicos', () => {
   const h = leer('src/features/hoy/Hoy.jsx')
-  assert.match(h, /from '\.\.\/comidas\/FilaAlimentacion'/)
+  assert.doesNotMatch(h, /FilaAlimentacion|className="teselas"/) // pase premium: sin teselas, manda el panel
   assert.match(h, /from '\.\.\/coach\/Preparacion'/)
   assert.match(h, /from '\.\.\/progreso\/AvisoDescarga'/)
   assert.doesNotMatch(h, /comidas\/Comidas|coach\/Coach|progreso\/Pilares/)
@@ -332,11 +332,11 @@ test('la carga diferida no suma colores sueltos: el CSS nuevo usa solo tokens', 
 })
 
 // ---------- D5: historial de rutas en Progreso ----------
-test('D5: Progreso tiene la pestaña «Rutas», abre en la pedida y cae en Pilares si no existe', () => {
+test('D5: Progreso tiene la pestaña «Rutas», abre en la pedida y cae en Semana si no existe', () => {
   const p = leer('src/features/progreso/Progreso.jsx')
   assert.match(p, /\['rutas', 'Rutas'\]/)
   assert.match(p, /Progreso\(\{subInicial\}\)/)
-  assert.match(p, /PESTANAS\.some\(\(\[k\]\) => k === subInicial\) \? subInicial : 'pilares'/)
+  assert.match(p, /PESTANAS\.some\(\(\[k\]\) => k === subInicial\) \? subInicial : 'semana'/)
   assert.match(p, /sub === 'rutas' && <Pantalla clave="rutas"/)
 })
 test('D5: Hoy ya no muestra el historial; «Ver mis rutas» lleva a Progreso › Rutas', () => {
@@ -348,7 +348,7 @@ test('D5: Hoy ya no muestra el historial; «Ver mis rutas» lleva a Progreso ›
   const app = leer('src/App.jsx')
   assert.match(app, /onRutas=\{\(\) => ir\('progreso', 'rutas'\)\}/)
   assert.match(app, /subInicial=\{subProgreso\}/)
-  // tocar «Progreso» en la barra inferior sigue abriendo en Pilares
+  // tocar «Progreso» en la barra inferior abre en Semana (default, sin Pilares)
   assert.match(app, /onClick=\{\(\) => ir\(k\)\}/)
 })
 test('D5: Rutas ya no tiene el interruptor «Ver mis rutas» y sigue con importar/exportar GPX y mapa tras el toque', () => {

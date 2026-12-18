@@ -145,9 +145,10 @@ test('los dominios nuevos son lógica pura: sin React, Dexie ni navegador', () =
     assert.doesNotMatch(c, /from 'react|from '\.\.\/data|localStorage|document\.|window\./, f)
   }
 })
-test('el contador de pasos usa el anillo, el estado con ícono + texto y la meta editable', () => {
+test('el contador de pasos usa número grande + canal segmentado, estado con ícono + texto y meta editable', () => {
   const a = leer('src/features/actividad/ActividadFisica.jsx')
-  assert.match(a, /<Anillo valor=\{pasosHoy\} meta=\{ef\.valor\}/)
+  assert.match(a, /<CanalSegmentado[\s\S]*etiqueta="Miles de pasos"/)
+  assert.doesNotMatch(a, /<Anillo/)
   assert.match(a, /<Icono n=\{est\.icono\}/)
   assert.match(a, /id="meta-pasos"/)
   assert.match(a, /Sin conexión · el conteo sigue igual/)
@@ -159,10 +160,10 @@ test('la lógica de conteo y de rutas no se tocó: ActividadFisica sigue llamand
     assert.ok(a.includes(f), f)
   assert.doesNotMatch(a, /from '\.\.\/\.\.\/domain\/rutas\.js'/)
 })
-test('Hoy: fila de Pasos con anillo, plegable «Dormir con alarma» y guardado sobre la fila de la base', () => {
+test('Hoy: la fila Actividad del panel abre «Actividad y cuerpo»; plegable «Dormir con alarma» y guardado sobre la fila de la base', () => {
   const h = leer('src/features/hoy/Hoy.jsx')
-  assert.match(h, /function TeselaPasos/)
-  assert.match(h, /<TeselaPasos abierto=\{masAb\}/)
+  assert.match(h, /<PanelInstrumento\s+onActividad=\{tipo => \{ if \(tipo\) setTipoActividad\(tipo\); setMasAb\(true\); setPedir/)
+  assert.match(leer('src/features/hoy/PanelInstrumento.jsx'), /useMeta\('pasos'/) // el festejo de pasos vive en el panel
   assert.match(h, /id="hoy-sueno"/)
   assert.match(h, /<ModoSueno previoDe=\{leerSueno\} onGuardar=\{guardarSueno\} \/>/) // entrega 36: suma del día
   assert.match(h, /db\.transaction\('rw', db\.habitos/) // no pisa los pasos con una copia vieja
@@ -182,9 +183,9 @@ test('modo sueño: pantalla que se queda encendida, diálogo accesible y límite
   assert.match(m, /tiempo en cama, no sueño medido/)
   assert.match(m, /onGuardar\(h, fecha, \{noche: nocheDeSesion\(sesion\.inicio, fin\), calidad\}\)/) // entrega 39: además de la hora de acostarse y la calidad
 })
-test('sin cambios de datos: Dexie sigue en v11 y la sesión de sueño vive en localStorage', () => {
+test('sin cambios de datos: Dexie sigue en v12 y la sesión de sueño vive en localStorage', () => {
   assert.match(leer('src/data/db.js'), /db\.version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /db\.version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /db\.version\(13\)/)
   assert.match(leer('src/features/sueno/ModoSueno.jsx'), /mv_sueno_sesion/)
 })
 test('el bloque CSS de la entrega 33 usa solo tokens y no toca cian ni lima', () => {

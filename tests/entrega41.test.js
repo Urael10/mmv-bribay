@@ -181,7 +181,19 @@ test('versionCode = mayor·10000 + menor·100 + parche: 0.41.0 → 4100 y siempr
 test('los .gitignore no tapan lo que el CI necesita y sí dejan afuera lo que se genera', () => {
   const raiz = lineasActivas(leer('.gitignore'))
   assert.ok(raiz.includes('node_modules') && raiz.includes('dist'))
-  for (const l of raiz) assert.doesNotMatch(l, /android|keystore|\.jar|gradle/, 'el .gitignore de la raíz tapa algo de Android: ' + l)
+  // Módulo firma: las únicas líneas que pueden mencionar keystore/.jks son
+  // los patrones exactos que tapan claves de release y la negación de la debug.
+  const firmaPermitidas = new Set([
+    '*.[jJ][kK][sS]',
+    '*.[kK][eE][yY][sS][tT][oO][rR][eE]',
+    '*.[kK][eE][yY][sS][tT][oO][rR][eE].*',
+    '*.[jJ][kK][sS].*',
+    '[kK][eE][yY][sS][tT][oO][rR][eE].[pP][rR][oO][pP][eE][rR][tT][iI][eE][sS]',
+    '!android/app/debug.keystore'
+  ])
+  for (const l of raiz)
+    if (!firmaPermitidas.has(l))
+      assert.doesNotMatch(l, /android|keystore|\.jks|\.jar|gradle/i, 'el .gitignore de la raíz tapa algo de Android: ' + l)
   const a = lineasActivas(leer('android/.gitignore'))
   for (const generado of ['build/', 'capacitor-cordova-android-plugins', 'app/src/main/assets/public', 'app/src/main/assets/capacitor.config.json'])
     assert.ok(a.includes(generado), 'android/.gitignore debe ignorar ' + generado)
@@ -214,7 +226,7 @@ test('versión 0.41.0 / entrega 40 con su nota en el CHANGELOG y su sección en 
 })
 
 // Lo que NO debe perderse: el registro de sueño de la entrega 39 sobrevive a la integración de Capacitor.
-test('el registro de sueño sigue entero: componente, lógica, Dexie v11 y datos opcionales', () => {
+test('el registro de sueño sigue entero: componente, lógica, Dexie v12 y datos opcionales', () => {
   assert.ok(existe('src/features/sueno/RegistroSueno.jsx'))
   assert.ok(existe('src/features/sueno/ModoSueno.jsx'))
   const sueno = leer('src/domain/sueno.js')
@@ -226,5 +238,5 @@ test('el registro de sueño sigue entero: componente, lógica, Dexie v11 y datos
   assert.match(todo, /desperto/)
   const db = leer('src/data/db.js')
   assert.match(db, /db\.version\(11\)/)
-  assert.doesNotMatch(db, /db\.version\(12\)/) // el sueño no agregó tabla; Capacitor tampoco toca Dexie
+  assert.doesNotMatch(db, /db\.version\(13\)/) // el sueño no agregó tabla; Capacitor tampoco toca Dexie
 })

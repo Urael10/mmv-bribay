@@ -7,7 +7,7 @@ import Pantalla from '../../ui/Pantalla'
 import {nombreEjercicio} from '../../domain/formato'
 import {claseVariacion} from '../../domain/variacion'
 import {VistaCuerpo} from '../cuerpo/Cuerpo'
-import {VistaPilares, VistaTests} from './Pilares'
+import {VistaTests} from './Pilares'
 import {
   PATRONES,
   patron,
@@ -25,6 +25,8 @@ import {
   EPLEY_MAX
 } from '../../domain/stats'
 import Icono from '../../ui/Icono'
+import ProgresoInstrumento from './ProgresoInstrumento'
+import '../hoy/instrumento.css'
 
 const T = {
   movilidad: 'Movilidad',
@@ -138,7 +140,7 @@ function Semana({reg, manual, ses}) {
       })}
       {filas.length > 0 && (
         <small className="mu">
-          Barra cian: esta semana · barra gris: semana anterior. El % compara con la semana
+          Barra lima: esta semana · barra gris: semana anterior. El % compara con la semana
           anterior{esActual ? ' y va en gris mientras la semana sigue en curso' : ''}.
         </small>
       )}
@@ -411,8 +413,8 @@ function Records({reg, ej, recargar}) {
   )
 }
 
+// Sin pestaña «Pilares»: duplicaba la comparación del panel Instrumento de arriba (Pilares.jsx sigue para Tests).
 export const PESTANAS = [
-  ['pilares', 'Pilares'],
   ['semana', 'Semana'],
   ['historial', 'Historial'],
   ['rutas', 'Rutas'],
@@ -424,7 +426,7 @@ export const PESTANAS = [
 
 export default function Progreso({subInicial}) {
   const [d, setD] = useState(null),
-    [sub, setSub] = useState(PESTANAS.some(([k]) => k === subInicial) ? subInicial : 'pilares')
+    [sub, setSub] = useState(PESTANAS.some(([k]) => k === subInicial) ? subInicial : 'semana')
   const cargar = async () =>
     setD({
       ses: await db.sesiones.orderBy('fecha').toArray(),
@@ -447,13 +449,13 @@ export default function Progreso({subInicial}) {
     )
   return (
     <>
+      <ProgresoInstrumento />
       <TabsDeslizables
         etiqueta="Secciones de Progreso"
         items={PESTANAS}
         valor={sub}
         onCambio={setSub}
       />
-      {sub === 'pilares' && <VistaPilares />}
       {sub === 'tests' && <VistaTests />}
       {sub === 'semana' && <Semana reg={d.reg} manual={manual} ses={d.ses} />}
       {sub === 'historial' && (

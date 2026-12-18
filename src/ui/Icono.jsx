@@ -35,6 +35,22 @@ const RUTAS = {
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  caminata: (
+    <>
+      <circle cx="13" cy="4" r="1.8" />
+      <path d="M12.5 7.5 10 12l2.5 2.5.8 5.5" />
+      <path d="M10 12l-2.8 3.5L5 20" />
+      <path d="M12.5 8.5 15.5 11l2.5.5" />
+      <path d="M12.3 9.5 9.5 11 7 10" />
+    </>
+  ),
+  bicicleta: (
+    <>
+      <circle cx="5.5" cy="17" r="3.5" />
+      <circle cx="18.5" cy="17" r="3.5" />
+      <path d="M5.5 17 10 9h5l3.5 8M10 9 8.5 6H6M15 9l-1.5-3h2" />
+    </>
+  ),
   'flecha-arriba': (
     <>
       <path d="M12 19V5" />

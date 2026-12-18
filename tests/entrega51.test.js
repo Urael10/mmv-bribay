@@ -145,9 +145,9 @@ test('arquitectura: domain/backup.js sigue puro y data/backup.js no importa feat
   assert.doesNotMatch(leer('src/data/backup.js'), /features\//)
 })
 
-test('reglas fijas y documentación: Dexie v11, appId y esquema intactos, sin dependencias nuevas, versión 0.51.0', () => {
+test('reglas fijas y documentación: Dexie v12, appId y esquema intactos, sin dependencias nuevas, versión 0.51.0', () => {
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.match(leer('capacitor.config.ts'), /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
   const pkg = JSON.parse(leer('package.json')),
@@ -157,8 +157,7 @@ test('reglas fijas y documentación: Dexie v11, appId y esquema intactos, sin de
   assert.equal(lock.packages[''].version, pkg.version)
   assert.deepEqual(Object.keys(pkg.dependencies), [
     '@capacitor/android', '@capacitor/app', '@capacitor/core', '@capacitor/filesystem', '@capacitor/haptics',
-    '@capacitor/local-notifications', '@capacitor/share', '@fontsource/bebas-neue', '@fontsource/chakra-petch',
-    '@fontsource/inter', 'barcode-detector', 'dexie', 'react', 'react-dom'
+    '@capacitor/local-notifications', '@capacitor/share', '@capgo/background-geolocation', 'barcode-detector', 'dexie', 'react', 'react-dom'
   ]) // la lista de la entrega 49: esta entrega no suma ninguna
   assert.match(leer('CHANGELOG.md'), /## v0\.51\.0 · Entrega 50/)
   assert.match(leer('CHANGELOG.md'), /## v0\.50\.0 · Entrega 49/)

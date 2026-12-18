@@ -8,6 +8,14 @@ on:
   push:
     branches: [prueba]
   workflow_dispatch:
+  pull_request:
+    branches: [prueba]
+    paths:
+      - package.json
+      - package-lock.json
+      - android/**
+      - .github/workflows/android-debug.yml
+      - capacitor.config.ts
 
 permissions:
   contents: read

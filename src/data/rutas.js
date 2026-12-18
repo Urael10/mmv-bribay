@@ -4,6 +4,9 @@ import {filasDeGpx, sinRepetidas} from '../domain/gpx.js'
 
 export const guardarRuta = fila => db.rutas.add(fila)
 
+// Motor GPS: upsert con id = id de sesión (reintentar el fin no duplica la ruta).
+export const guardarRutaMotor = fila => db.rutas.put(fila)
+
 export const contarRutas = () => db.rutas.count()
 
 // Las más recientes primero. `limite` pagina el historial.
@@ -31,4 +34,18 @@ export async function importarGpx(texto, ocultarM) {
   const {nuevas, repetidas} = sinRepetidas(r.filas, existentes)
   if (nuevas.length) await db.rutas.bulkAdd(nuevas)
   return {agregadas: nuevas.length, repetidas, invalidas: r.invalidas}
+}
+
+// Comparación del resumen (ruta en vivo): agregados del mismo tipo SIN puntos.
+// Se recorre con cursor y se proyecta fila a fila: el trazo nunca entra a la
+// lista que recibe la comparación ni queda retenido en memoria.
+export async function agregadosComparacionRuta(tipo) {
+  const agregados = []
+  await db.rutas
+    .where('tipo')
+    .equals(tipo)
+    .each(r =>
+      agregados.push({id: r.id, tipo: r.tipo, inicio: r.inicio, distM: r.distM, seg: r.seg, ritmo: r.ritmo})
+    )
+  return agregados
 }

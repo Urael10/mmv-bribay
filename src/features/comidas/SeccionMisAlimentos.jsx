@@ -93,11 +93,12 @@ export default function SeccionMisAlimentos({
 
       <section className="stagger-3">
         {alimentosLista.map(a => (
-          <div
-            className="lin alim"
+          <button
+            type="button"
+            className="lin alim ghost"
             key={a.id}
             onClick={() => onSeleccionarAlimento(a)}
-            style={{cursor: 'pointer'}}
+            style={{width: '100%', minHeight: 48, textAlign: 'left'}}
           >
             <span className="ic">
               {a.fuente ? <Icono n="web" tam={16} etiqueta="copiado de la web" className="en-texto" /> : null}
@@ -105,7 +106,7 @@ export default function SeccionMisAlimentos({
             </span>
             <span>{a.nombre}</span>
             <span className="mono kcal">{a.kcal100} kcal</span>
-          </div>
+          </button>
         ))}
         {!alimentosLista.length && (
           <p className="mu">

@@ -392,15 +392,20 @@ test('PRIVACIDAD (código): quién importa los módulos de rutas es una lista ce
     'src/domain/gpx.js ← ./rutas.js',
     'src/domain/mapa.js ← ./rutas.js',
     'src/domain/movimiento.js ← ./rutas.js',
+    'src/domain/rutaEnVivo.js ← ./rutas.js',
     'src/features/actividad/ActividadFisica.jsx ← ../../data/rutas',
     'src/features/actividad/ActividadFisica.jsx ← ../../domain/rutas',
+    'src/features/actividad/MotorGps.jsx ← ../../data/rutas',
+    'src/features/actividad/MotorGps.jsx ← ../../domain/rutas',
     'src/features/rutas/Rutas.jsx ← ../../data/rutas',
     'src/features/rutas/Rutas.jsx ← ../../domain/rutas',
     'src/ui/TrazoSvg.jsx ← ../domain/rutas'
   ])
   // y movimiento.js toma de rutas.js una sola cosa: el resumen que ya es solo agregados
   assert.match(leer('src/domain/movimiento.js'), /import \{resumenRutasParaIA\} from '\.\/rutas\.js'/)
-  // la tabla de rutas solo la leen la capa de datos de rutas (con trazo) y la de movimiento (sin trazo)
+  // la tabla de rutas solo la leen la capa de datos de rutas (con trazo) y la de
+  // movimiento (sin trazo); la comparación del resumen (I5) pide agregados sin
+  // puntos a data/rutas.js, MotorGps ya no toca db.rutas
   const leen = archivos('src')
     .filter(f => /db\.rutas/.test(leer(f)))
     .map(f => f.replaceAll('\\', '/'))

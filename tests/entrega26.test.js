@@ -486,7 +486,7 @@ test('actualización desde la v10: no se pierde nada y aparece la tabla rutas', 
 
   const {db, TABLAS} = await import('../src/data/db.js')
   await db.open()
-  assert.equal(db.verno, 11)
+  assert.equal(db.verno, 12)
   assert.ok(TABLAS.includes('rutas'))
   assert.ok(db.tables.some(t => t.name === 'rutas'))
   assert.equal((await db.habitos.get('2026-11-01')).pasos, 8000)

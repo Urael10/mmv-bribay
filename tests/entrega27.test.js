@@ -333,14 +333,21 @@ test('base de datos: importar guarda, no duplica y exporta todo', async () => {
 // ---------- Privacidad y estructura ----------
 test('el mapa está apagado por defecto y no viaja en el backup', () => {
   const aj = leer('src/features/ajustes/Ajustes.jsx')
-  assert.match(aj, /cfg\(CLAVE_MAPA\) === '1'/)
+  assert.match(aj, /leerMapaPermitido/)
+  assert.match(leer('src/ui/consentimientoMapa.js'), /CLAVE_MAPA\) === '1'/)
   assert.equal(CLAVE_MAPA, 'mapa_osm')
   const bk = leer('src/domain/backup.js')
   assert.ok(!bk.includes('mapa_osm'))
-  assert.match(aj, /Al abrir el mapa[\s\S]*Con el mapa apagado no se contacta a nadie/)
+  assert.match(aj, /Al mostrar el mapa[\s\S]*Con el mapa apagado no se contacta a nadie/)
+  // I2 · El consentimiento dice la verdad nueva: en vivo automático, resumen
+  // sin recorte e historial con botón.
+  assert.match(aj, /automático durante la salida en vivo/)
+  assert.match(aj, /en el resumen[\s\S]*sin recorte de extremos/)
+  assert.match(aj, /en el historial cada ruta[\s\S]*Ver sobre el mapa/)
+  assert.match(aj, /En vivo eso pasa solo mientras grabás/)
 })
 
-test('el mapa solo se monta tras el permiso de Ajustes y un toque en «Ver sobre el mapa»', () => {
+test('el mapa solo se monta tras el permiso de Ajustes (en rutas guardadas, además un toque en «Ver sobre el mapa»; en vivo/resumen 0.55.0, directo con ese permiso)', () => {
   const ru = leer('src/features/rutas/Rutas.jsx')
   assert.match(ru, /mapaPermitido\(\) \?/)
   assert.match(ru, /verMapa \?/)
@@ -349,7 +356,10 @@ test('el mapa solo se monta tras el permiso de Ajustes y un toque en «Ver sobre
   const usos = archivos('src').filter(
     f => leer(f).includes('MapaOsm') && !f.endsWith('MapaOsm.jsx')
   )
-  assert.deepEqual(usos, ['src/features/rutas/Rutas.jsx'])
+  assert.deepEqual(usos, ['src/features/rutas/Rutas.jsx', 'src/ui/RutaVisual.jsx'])
+  // Ruta en vivo (R1): mismo consentimiento guardado, sin él va trazo SVG.
+  assert.match(leer('src/ui/RutaVisual.jsx'), /leerMapaPermitido/)
+  assert.match(leer('src/ui/consentimientoMapa.js'), /CLAVE_MAPA.*=== '1'/)
 })
 
 test('la dirección del servidor de teselas vive solo en domain/mapa.js; el mapa lleva atribución', () => {
@@ -371,9 +381,7 @@ test('ningún servicio toca mapa ni GPX; no hay fetch de teselas ni librería de
     '@capacitor/haptics', // Entrega 49 (v0.50.0): vibración del APK; solo lo importa src/platform/hapticos.js
     '@capacitor/local-notifications', // Entrega 41 (v0.42.0): recordatorios; solo lo importa src/platform/notificaciones.js
     '@capacitor/share', // Entrega 42: hoja de compartir del APK; solo lo importa src/platform/archivos.js
-    '@fontsource/bebas-neue',
-    '@fontsource/chakra-petch',
-    '@fontsource/inter',
+    '@capgo/background-geolocation', // Paso 0 GPS pantalla apagada (8.6.5 exacto); solo lo importa src/platform/gpsNativo.js
     'barcode-detector', // Entrega 46 (v0.47.0): lector EAN/UPC en WebAssembly para el WebView; solo lo importa src/services/escanerWasm.js
     'dexie',
     'react',

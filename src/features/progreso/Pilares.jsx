@@ -40,11 +40,11 @@ function Barras({datos}) {
           <g key={d.x}>
             <rect x={i * bw + 3} y={T + H - h} width={bw - 6} height={Math.max(h, 1)} rx="2" fill="var(--ac)" opacity={i === ult ? 1 : 0.5} />
             {i === ult && (
-              <text className="barra-valor" x={i * bw + bw / 2} y={T + H - h - 4} fontSize="11" fontWeight="700" textAnchor="middle" fill="var(--tx)">
+              <text className="barra-valor" x={i * bw + bw / 2} y={T + H - h - 4} fontSize="12" fontWeight="700" textAnchor="middle" fill="var(--tx)">
                 {Math.round(d.y).toLocaleString('es-UY')}
               </text>
             )}
-            <text x={i * bw + bw / 2} y={T + H + 11} fontSize="8" textAnchor="middle" fill="var(--tx-2)">
+            <text x={i * bw + bw / 2} y={T + H + 11} fontSize="12" textAnchor="middle" fill="var(--tx-2)">
               {d.x}
             </text>
           </g>

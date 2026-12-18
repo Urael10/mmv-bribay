@@ -262,6 +262,7 @@ export function rutaDesdeGuardado(texto) {
 // Las estadísticas salen del recorrido completo; el trazo guardado se recorta (privacidad) y se simplifica.
 export function armarRuta({
   fecha,
+  tipo = null, // tipo fijado por el botón (motor GPS); sin tipo se sugiere por velocidad
   distM = 0,
   seg = 0,
   segs = [],
@@ -278,7 +279,7 @@ export function armarRuta({
   return {
     fecha,
     inicio,
-    tipo: sug?.tipo ?? 'caminata',
+    tipo: tipo || sug?.tipo || 'caminata',
     distM: Math.round(distM),
     seg: Math.round(seg),
     ritmo: ritmoSegKm(distM, seg),
@@ -293,6 +294,31 @@ export function armarRuta({
 export const segsDeRuta = r => descompactar(r?.puntos, r?.inicio)
 
 // ---------- Trazo SVG (sin mapa ni conexión) ----------
+
+// Tramos de ~40 m con su ritmo (seg/km) para colorear/grosar el trazo por
+// ritmo relativo (B 0.58): el ritmo no va solo por color, también por grosor
+// (daltonismo). `xy` proyecta un punto a {x,y} del recuadro de destino.
+export function tramosRitmo(segs, xy) {
+  const out = []
+  for (const g of segs || []) {
+    if (!g?.length) continue
+    let chunk = [g[0]], dist = 0
+    const cerrar = () => {
+      if (chunk.length < 2) return
+      const dt = (chunk.at(-1).t - chunk[0].t) / 1000
+      out.push({
+        d: 'M' + chunk.map(c => { const q = xy(c); return `${q.x} ${q.y}` }).join('L'),
+        ritmoSegKm: dist > 0 && dt > 0 ? Math.round(dt / (dist / 1000)) : null
+      })
+    }
+    for (let i = 1; i < g.length; i++) {
+      dist += distanciaM(g[i - 1], g[i]); chunk.push(g[i])
+      if (dist >= 40) { cerrar(); chunk = [g[i]]; dist = 0 }
+    }
+    cerrar()
+  }
+  return out
+}
 
 // Proyecta el recorrido a un recuadro ancho×alto conservando la proporción real (norte arriba).
 // Devuelve {ancho, alto, viewBox, paths, inicio, fin} o null si no hay puntos.
@@ -337,6 +363,7 @@ export function trazoSvg(segs, {ancho = 300, alto = 180, margen = 12} = {}) {
     alto,
     viewBox: `0 0 ${ancho} ${alto}`,
     paths,
+    tramos: tramosRitmo(segs, xy),
     inicio: xy(todos[0]),
     fin: xy(ultimo[ultimo.length - 1])
   }

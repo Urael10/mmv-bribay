@@ -192,6 +192,9 @@ export default function Biblioteca({modo = 'gestion', onCerrar, onElegir, onCamb
           {lista ? `${vista.length} ${vista.length === 1 ? 'ejercicio' : 'ejercicios'}` : 'Cargando…'}
           {q && lista ? ` de ${lista.length}` : ''}
         </h3>
+        {lista && lista.length > 0 && !vista.length && (
+          <p className="mu">Sin ejercicios para «{q}». Probá con otro nombre.</p>
+        )}
         {lista && !lista.length && (
           <small className="mu">
             Todavía no hay ejercicios. Se completa sola con lo que guardes en tus sesiones, o agregá uno arriba.
@@ -204,7 +207,7 @@ export default function Biblioteca({modo = 'gestion', onCerrar, onElegir, onCamb
                 <b>{nombreEjercicio(e.nombre)}</b>
                 <small className="mu"> · {e.patron || patronAuto(e.nombre, '', undefined)}</small>
               </span>
-              <button className={puestos.has(e.nombre) ? 'ghost mini' : 'mini'} onClick={() => poner(e.nombre)}>
+              <button className={puestos.has(e.nombre) ? 'mini puesto' : 'mini'} onClick={() => poner(e.nombre)}>
                 {puestos.has(e.nombre) ? (
                   <>
                     <Icono n="check" tam={16} className="en-texto" /> Otra vez

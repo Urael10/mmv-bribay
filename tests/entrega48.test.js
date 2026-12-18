@@ -49,11 +49,11 @@ test('semana: suma los pasos y el informe los cuenta; no viajan a la IA', () => 
   assert.equal(/pasos sueltos|kcalPorDia/i.test(JSON.stringify(cuerpoCoach(inf))), false)
 })
 
-test('lectura y reglas: habitos solo fecha y pasos; Dexie v11; versión 0.48.0', () => {
+test('lectura y reglas: habitos solo fecha y pasos; Dexie v12; versión 0.48.0', () => {
   assert.match(leer('src/data/gasto.js'), /habitos: habitos\.map\(h => \(\{fecha: h\.fecha, pasos: h\.pasos\}\)\)/)
   assert.doesNotMatch(leer('src/domain/gasto.js'), /from '\.\.?\/(?!stats|movimiento)|react|db\.|localStorage|document|window/)
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   const pkg = JSON.parse(leer('package.json'))
   assert.match(pkg.version, /^0\.(4[89]|[5-9]\d)\.\d+$/) // relajada en la Entrega 48: ya no fija la versión vigente
   assert.match(leer('CHANGELOG.md'), /## v0\.48\.0 · Entrega 47/)

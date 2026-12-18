@@ -2,6 +2,7 @@
 // Usa la hora real (domain/temporizador), mantiene la pantalla encendida (Wake Lock) y avisa con
 // sonido y vibración. El estado se guarda en localStorage: sobrevive a recargar la app.
 import {armarSegmentos, posicion, transcurrido, alternar, aviso} from '../domain/temporizador.js'
+import {debeEsperarEmom, inicioSegmentoMs} from '../domain/propuesta95.js'
 
 const KEY = 'mv_timer'
 const leer = () => {
@@ -98,6 +99,30 @@ function arrancarTick() {
   tick = setInterval(() => {
     if (!st) return pararTick()
     const p = ahoraPos()
+    // Descanso EMOM adaptable (propuesta 9,5): si el minuto cerró sin marcar
+    // la serie, el reloj espera en el borde del segmento siguiente.
+    if (
+      st.adaptable &&
+      ultima &&
+      debeEsperarEmom({
+        activado: true,
+        tipo: st.b.tipo,
+        iAnterior: ultima.i,
+        iActual: p.i,
+        marcadas: st.marcadas || [],
+        previoAnterior: !!ultima.seg.previo
+      })
+    ) {
+      st = {...st, ac: inicioSegmentoMs(segmentos(), p.i), ini: null, esperando: ultima.i}
+      ultima = ahoraPos()
+      guardar()
+      pararTick()
+      soltarPantalla()
+      pitar(880, 200)
+      vibrar(150)
+      avisar()
+      return
+    }
     const a = aviso(ultima, p)
     ultima = p
     if (a) sonar(a)
@@ -117,7 +142,7 @@ function pararTick() {
 }
 
 // Arranca de inmediato (se llama desde un toque, así el navegador permite el sonido).
-export function iniciar(b, bi) {
+export function iniciar(b, bi, {adaptable = false} = {}) {
   const {tipo, minutos, intervalo, trab, desc, rond, vueltas, ejercicios} = b
   st = {
     b: {tipo, minutos, intervalo, trab, desc, rond, vueltas, ejercicios},
@@ -125,7 +150,10 @@ export function iniciar(b, bi) {
     ac: 0,
     ini: Date.now(),
     r: 0,
-    tiempo: 0
+    tiempo: 0,
+    adaptable: !!adaptable && b.tipo === 'emom',
+    marcadas: [],
+    esperando: null
   }
   ultima = null
   guardar()
@@ -136,7 +164,7 @@ export function iniciar(b, bi) {
 }
 export function pausarOReanudar() {
   if (!st) return
-  st = alternar(st, Date.now())
+  st = {...alternar(st, Date.now()), esperando: null}
   guardar()
   if (st.ini != null) {
     pitar(660, 80, 0.01)
@@ -146,6 +174,16 @@ export function pausarOReanudar() {
     pararTick()
     soltarPantalla()
   }
+  avisar()
+}
+// EMOM adaptable: marca la serie del segmento actual (o la que espera).
+export function marcarSerie() {
+  if (!st) return
+  const p = ahoraPos(),
+    i = st.esperando ?? p?.i
+  if (!Number.isInteger(i)) return
+  st = {...st, marcadas: [...new Set([...(st.marcadas || []), i])]}
+  guardar()
   avisar()
 }
 export function sumarRonda() {

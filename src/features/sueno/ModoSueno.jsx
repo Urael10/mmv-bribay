@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
-import Anillo from '../../ui/Anillo'
+import CanalSegmentado from '../../ui/CanalSegmentado'
 import Icono from '../../ui/Icono'
 import {cfg, setCfg} from '../../data/db'
 import {
@@ -214,14 +214,14 @@ export default function ModoSueno({onGuardar, previoDe}) {
           disabled={!!sesion}
           onChange={e => setAlarmaTxt(e.target.value)}
         />
-        <button type="button" onClick={empezar} disabled={!!sesion || !parseHora(alarmaTxt)}>
+        <button type="button" className="pri" onClick={empezar} disabled={!!sesion || !parseHora(alarmaTxt)}>
           <Icono n="luna" tam={18} /> Empezar a dormir
         </button>
       </div>
       <small className="mu">
         La pantalla queda casi negra y encendida; a la hora elegida suena la alarma. Al apagarla te propongo las horas de sueño para el check-in; si ya tenías horas ese día (otra noche o una siesta), te propongo el total sumado para que lo confirmes.
       </small>
-      {aviso && !sesion && <small role="alert" className="mu">{aviso}</small>}
+      {aviso && !sesion && <small role="alert" className="warn">{aviso}</small>}
       {ultimo != null && (
         <small role="status" className="mu">
           {ultimo.suma
@@ -259,16 +259,17 @@ export default function ModoSueno({onGuardar, previoDe}) {
               <p className="sueno-est" role="status">
                 <Icono n="luna" tam={18} /> Durmiendo · alarma a las {hhmm(sesion.alarma)}
               </p>
-              <Anillo valor={ahora - sesion.inicio} meta={total} tam={240}>
-                <span className="sueno-hora mono">{hhmm(ahora)}</span>
-              </Anillo>
+              <span className="sueno-hora mono">{hhmm(ahora)}</span>
+              <div style={{width: 'min(320px, 80vw)'}}>
+                <CanalSegmentado total={12} hechos={Math.round(12 * Math.min(1, Math.max(0, (ahora - sesion.inicio) / total)))} etiqueta="Progreso de la noche" />
+              </div>
               <p className="sueno-falta">Faltan {textoDuracion(sesion.alarma - ahora)}</p>
               <small className="mu sueno-nota">
                 Dejá MMV abierto y el teléfono cargando. Con la pantalla bloqueada la alarma no suena.
               </small>
               <div className="row sueno-bot">
                 <button type="button" className="ghost" onClick={probar}>Probar sonido</button>
-                <button type="button" onClick={apagar}>Despertarme ya</button>
+                <button type="button" className="pri" onClick={apagar}>Despertarme ya</button>
                 <button type="button" className="ghost" onClick={descartar}>Cancelar noche</button>
               </div>
             </>
@@ -278,9 +279,10 @@ export default function ModoSueno({onGuardar, previoDe}) {
               <p className="sueno-est" role="alert">
                 <Icono n="alerta" tam={18} /> Es hora de despertar
               </p>
-              <Anillo valor={1} meta={1} clase="ok" tam={240}>
-                <span className="sueno-hora mono">{hhmm(ahora)}</span>
-              </Anillo>
+              <span className="sueno-hora mono">{hhmm(ahora)}</span>
+              <div style={{width: 'min(320px, 80vw)'}}>
+                <CanalSegmentado total={12} hechos={12} etiqueta="Noche completa" />
+              </div>
               <button type="button" className="pri sueno-apagar" autoFocus onClick={apagar}>
                 Apagar alarma
               </button>

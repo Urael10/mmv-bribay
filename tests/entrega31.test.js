@@ -28,12 +28,13 @@ test('las cajas de aviso (.warn) y los bordes de los controles no se tocan', () 
   assert.match(bloque, /\.plano section:not\(\.warn\)/)
   assert.doesNotMatch(bloque, /\bbutton\b\s*\{|border-color|\.chip|--bd/)
 })
-test('Hoy en pantalla ancha: dos columnas desde 840 px, igual que --ancho-app', () => {
-  assert.match(bloque, /@media \(min-width: 840px\)[\s\S]*\.hoy > \.teselas[\s\S]*grid-column: 2/)
+test('Hoy en pantalla ancha: el panel Instrumento va en la fila 1 a todo el ancho (840 px, igual que --ancho-app)', () => {
+  const inst = leer('src/features/hoy/instrumento.css')
+  assert.match(inst, /@media \(min-width: 840px\)[\s\S]*\.bento\.hoy > \.inst \{ grid-column: 1 \/ -1; grid-row: 1; \}/)
   assert.match(leer('src/tokens.css'), /@media \(min-width: 840px\)[\s\S]*--ancho-app: 760px/)
 })
-test('Hoy: el marcado y el orden no cambian (solo cambia el estilo)', () => {
-  const orden = ['<Preparacion', 'EMPEZAR ENTRENO', '<AvisoDescarga', 'className="teselas"', 'id="hoy-checkin"', 'id="hoy-mas"']
+test('Hoy: panel Instrumento primero y sin teselas; el resto conserva el orden', () => {
+  const orden = ['<PanelInstrumento', 'CONTINUAR ENTRENO', 'Foto de la pizarra', '<Preparacion', '<AvisoDescarga', 'id="hoy-agua"', 'id="hoy-checkin"', 'id="hoy-mas"']
   const pos = orden.map(t => hoy.indexOf(t))
   assert.ok(pos.every(p => p > 0))
   assert.deepEqual([...pos].sort((a, b) => a - b), pos)

@@ -24,9 +24,9 @@ test('Comidas: «Carbos» en el trío y la proteína no se repite cuando tiene m
   const c = leer('src/features/comidas/Comidas.jsx')
   assert.match(c, /\['Carbos', 'Carb\.', 'c', '--m-c'\]/)
   assert.doesNotMatch(c, /'Carbohidratos', 'Carb\.'/)
-  assert.match(c, /<Macros t=\{tot\} sinProteina \/>/)
-  // el trío completo solo se muestra en la rama sin meta de proteína
-  assert.equal((c.match(/<Macros t=\{tot\} \/>/g) || []).length, 1)
+  // M3 Instrumento: la cabecera deriva kcal y macros del modelo M0b, sin repetir proteína
+  assert.match(c, /cabeceraComida\(\{fecha, kcal: tot\.kcal/)
+  assert.doesNotMatch(c, /<Macros t=\{tot\}/)
   assert.match(c, /\.filter\(m => m\[2\] !== 'p'\)/)
   assert.match(leer('src/styles.css'), /\.macros\.dos \{[^}]*repeat\(2,/)
 })
@@ -62,11 +62,10 @@ test('Hoy: resúmenes cortos de los plegables y sin corte con «…»', () => {
   assert.match(b, /\.pleg-r \{[^}]*white-space: normal/)
 })
 
-test('anillos: pista visible (≥ 3:1 sobre el fondo) e ícono en comida, agua y pasos', () => {
+test('anillos: pista visible (≥ 3:1 sobre el fondo) e ícono en comida; Hoy sin teselas ni íconos de anillo', () => {
   assert.ok(contraste(token('pista'), token('bg')) >= 3, 'contraste de --pista')
   assert.match(leer('src/styles.css'), /\.anillo-pista \{\s*stroke: var\(--pista\)/)
-  assert.match(leer('src/features/hoy/Hoy.jsx'), /<Icono n="gota"/)
-  assert.match(leer('src/features/hoy/Hoy.jsx'), /<Icono n="pasos"/)
+  assert.doesNotMatch(leer('src/features/hoy/Hoy.jsx'), /<Icono n="(gota|pasos|luna|balanza)"/)
   assert.match(leer('src/features/comidas/FilaAlimentacion.jsx'), /<Icono n="cubiertos"/)
   const ico = leer('src/ui/Icono.jsx')
   for (const n of ['gota', 'cubiertos', 'pasos']) assert.match(ico, new RegExp(`^  ${n}:`, 'm'))

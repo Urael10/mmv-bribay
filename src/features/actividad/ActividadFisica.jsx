@@ -4,10 +4,9 @@ import {createPortal} from 'react-dom'
 import {db, hoy, cfg, setCfg} from '../../data/db'
 import {sumaDias} from '../../domain/stats'
 import NavFecha from '../../ui/NavFecha'
-import TrazoSvg from '../../ui/TrazoSvg'
-import Anillo from '../../ui/Anillo'
+import RutaVisual, {HojaKm} from '../../ui/RutaVisual'
+import CanalSegmentado from '../../ui/CanalSegmentado'
 import Icono from '../../ui/Icono'
-import {claseAnillo, textoAnillo} from '../../domain/anillo'
 import {
   PROMEDIO_DIAS, parsearMeta, promedioPasos, metaEfectiva, textoMetaPasos, pasosEnVivo,
   textoPausa, META_MIN, META_MAX
@@ -29,6 +28,9 @@ import {
   normalizarLargoPaso, cerrarConteo, armarActividad, resumenActividades
 } from '../../domain/actividad'
 import {leerGasto} from '../../data/gasto'
+import MotorGps from './MotorGps'
+import {metricasEnVivo, formatoVelocidadViva} from '../../domain/rutaEnVivo'
+import './actividad-instrumento.css'
 import {gastoDia, kcalDeActividad, textoKcal, AVISO_GASTO} from '../../domain/gasto'
 
 const K = {
@@ -582,7 +584,7 @@ function ConteoPasos({total, fecha, activo, promedio, onActivoChange, onGuardar,
         })
       : null,
     pausaTotal = pausaTotalSeg(pausa, ahora),
-    claseDelAnillo = claseAnillo(pasosHoy, ef.valor),
+    claseDelAnillo = pasosHoy >= (ef.valor || Infinity) ? 'ok' : '',
     vistaBolsillo = {
       pasosHoy,
       meta: ef.valor,
@@ -598,21 +600,25 @@ function ConteoPasos({total, fecha, activo, promedio, onActivoChange, onGuardar,
       etiqueta: resumenBolsillo({
         pasosHoy, meta: ef.valor, sesion: sesionVivo, km: formatoKm(gps.m), tiempo: formatoReloj(tiempoSeg),
         ritmo: ritmoTxt, pausada: manual
-      })
+      }),
+      segsVivo: activo && usarGps ? segsVivo : null,
+      ritmoMedioSegKm: metricasEnVivo({segs: segsVivo, distanciaMedidaM: gps.m, tiempoMovimientoSeg: tiempoSeg, enPausa: manual}).ritmoMedioSegKm
     }
   return (
     <>
-      <div
-        className="pasos-hero"
-        role="group"
-        aria-label={ef.valor ? textoAnillo('Pasos', pasosHoy, ef.valor) : `Pasos: ${pasosHoy}`}
-      >
-        <Anillo valor={pasosHoy} meta={ef.valor} tam={148} clase={claseDelAnillo}>
-          <span className="pasos-n mono">{pasosHoy.toLocaleString('es-AR')}</span>
-        </Anillo>
-        <div className="pasos-cuerpo">
-          <b>{esHoy ? 'Pasos de hoy' : 'Pasos del día'}</b>
+      <div className="pasos-inst" role="group" aria-label={`Pasos: ${pasosHoy}${ef.valor ? ` de ${ef.valor}` : ''}`}>
+        <div className="pasos-cab">
+          <span className="gps-rotulo">{esHoy ? 'Pasos de hoy' : 'Pasos del día'}</span>
           <small className="mu">{textoMetaPasos(ef)}</small>
+        </div>
+        <div className="pasos-n mono">{pasosHoy.toLocaleString('es-AR')}</div>
+        <CanalSegmentado
+          total={Math.max(1, Math.ceil((ef.valor || 10000) / 1000))}
+          hechos={Math.floor(pasosHoy / 1000)}
+          etiqueta="Miles de pasos"
+        />
+        <small className="mu">Cada segmento es mil pasos.</small>
+        <div className="pasos-cuerpo">
           {est && (
             <span className={'pasos-est ' + est.id}>
               <Icono n={est.icono} tam={16} /> {est.texto}
@@ -659,24 +665,24 @@ function ConteoPasos({total, fecha, activo, promedio, onActivoChange, onGuardar,
       </div>
       <div className="row" style={{marginTop: 8}}>
         {activo ? (
-          <button className="ghost" disabled={guardando} onClick={detener}>
+          <button className="pri act-cta" disabled={guardando} onClick={detener}>
             {guardando ? 'Guardando…' : <>
                 <Icono n="detener" tam={16} className="en-texto" /> Terminar conteo · {sesionVivo.toLocaleString('es-AR')}
               </>
             }
           </button>
         ) : (
-          <button disabled={cargando || recuperando || fecha !== hoy()} onClick={iniciar}>
+          <button className="pri act-cta" disabled={cargando || recuperando || fecha !== hoy()} onClick={iniciar}>
             <Icono n="play" tam={16} className="en-texto" /> Contar con el teléfono
           </button>
         )}
         {activo && (
-          <button className="ghost" disabled={guardando} onClick={alternarPausa}>
+          <button className="act-sec" disabled={guardando} onClick={alternarPausa}>
             <Icono n={manual ? 'play' : 'pausa'} tam={18} /> {manual ? 'Reanudar' : 'Pausar'}
           </button>
         )}
         {activo && (
-          <button className="ghost" disabled={guardando} onClick={() => setBolsillo(true)}>
+          <button className="act-sec" disabled={guardando} onClick={() => setBolsillo(true)}>
             <Icono n="luna" tam={18} /> Modo bolsillo
           </button>
         )}
@@ -701,8 +707,19 @@ function ConteoPasos({total, fecha, activo, promedio, onActivoChange, onGuardar,
           {senal.id === 'debil' ? ' (salí a cielo abierto para mejorar la precisión)' : ''}
         </small>
       )}
-      {activo && usarGps && guardarRutaSt && totalPuntos(segsVivo) >= 2 && (
-        <TrazoSvg segs={segsVivo} ancho={320} alto={160} className="trazo-vivo" etiqueta="Trazo del recorrido en curso" />
+      {activo && usarGps && (
+        <>
+          <RutaVisual
+            segs={segsVivo}
+            enVivo
+            ritmoMedioSegKm={vistaBolsillo.ritmoMedioSegKm}
+            etiqueta="Ruta en vivo: el punto lleno es tu posición actual"
+          />
+          <HojaKm segs={segsVivo} />
+          <p className="mu gps-vel-sec">
+            Velocidad (secundaria): {formatoVelocidadViva(gps.m > 0 && tiempoSeg > 0 ? (gps.m / tiempoSeg) * 3.6 : null) || 'calculando'}
+          </p>
+        </>
       )}
       <details>
         <summary><small className="mu">Ajustes del conteo</small></summary>
@@ -747,7 +764,7 @@ function ConteoPasos({total, fecha, activo, promedio, onActivoChange, onGuardar,
           />
         </div>
         <small className="mu">
-          Opcional, entre {META_MIN.toLocaleString('es-AR')} y {META_MAX.toLocaleString('es-AR')}. Si la dejás vacía, el anillo se compara con tu promedio de {PROMEDIO_DIAS} días.
+          Opcional, entre {META_MIN.toLocaleString('es-AR')} y {META_MAX.toLocaleString('es-AR')}. Si la dejás vacía, se compara con tu promedio de {PROMEDIO_DIAS} días.
         </small>
         <div className="row">
           <label htmlFor="largo-paso">Largo de paso (m)</label>
@@ -767,7 +784,7 @@ function ConteoPasos({total, fecha, activo, promedio, onActivoChange, onGuardar,
   )
 }
 
-export default function ActividadFisica({onVerRutas}) {
+export default function ActividadFisica({onVerRutas, tipoGps = null}) {
   const [fecha, setFecha] = useState(hoy()),
     [conteoActivo, setConteoActivo] = useState(activoHoy),
     [total, setTotal] = useState(''),
@@ -861,12 +878,13 @@ export default function ActividadFisica({onVerRutas}) {
     setActividades(a => a.filter(x => x.id !== id))
   }
 
+  useEffect(() => { if (tipoGps) setTipo(tipoGps) }, [tipoGps])
   const resumen = resumenActividades(actividades)
   const gasto = baseGasto ? gastoDia({fecha, ...baseGasto}) : null
 
   return (
     <>
-    <section style={{gridColumn: 'span 2'}}>
+    <section className="act-inst" style={{gridColumn: 'span 2'}}>
       <h3>Actividad física</h3>
       <NavFecha
         titulo={fecha === hoy() ? 'Hoy' : new Date(`${fecha}T12:00:00`).toLocaleDateString('es-AR', {weekday: 'short', day: 'numeric', month: 'short'})}
@@ -878,9 +896,10 @@ export default function ActividadFisica({onVerRutas}) {
         onSiguiente={() => setFecha(f => sumaDias(f, 1))}
         extra={fecha !== hoy() && <button className="ghost mini" disabled={conteoActivo || cargando} onClick={() => setFecha(hoy())}>Volver a hoy</button>}
       />
+      <MotorGps tipoInicial={tipoGps} />
       <ConteoPasos total={total} fecha={fecha} activo={conteoActivo} promedio={promedio} onActivoChange={setConteoActivo} onGuardar={guardarPasos} onSumar={sumarConteo} onSugerir={sugerir} onRuta={guardarRutaFila} cargando={cargando} />
       {errorCarga && <small role="alert" className="mu">{errorCarga}</small>}
-      <h4>Agregar actividad</h4>
+      <h4 className="act-tit">Agregar actividad</h4>
       <div className="row">
         <select className="med-sel" aria-label="Tipo de actividad" value={tipo} disabled={cargando} onChange={e => setTipo(e.target.value)}>
           {Object.entries(TIPOS).map(([key, nombre]) => <option key={key} value={key}>{nombre}</option>)}
@@ -890,7 +909,7 @@ export default function ActividadFisica({onVerRutas}) {
       </div>
       <div className="row">
         <input className="fx" type="text" maxLength="100" placeholder="Nota (opcional)" aria-label="Nota de la actividad" value={nota} disabled={cargando} onChange={e => setNota(e.target.value)} />
-        <button onClick={agregar} disabled={cargando || !minutos || +minutos < 1}><Icono n="mas" tam={16} className="en-texto" /> Registrar</button>
+        <button className="pri act-cta" onClick={agregar} disabled={cargando || !minutos || +minutos < 1}><Icono n="mas" tam={16} className="en-texto" /> Registrar</button>
       </div>
       {actividades.length ? <>
         <small className="mu">
@@ -904,7 +923,7 @@ export default function ActividadFisica({onVerRutas}) {
             <button className="ghost mini" aria-label={`Borrar ${TIPOS[a.tipo] || 'actividad'}`} onClick={() => borrar(a.id)}>×</button>
           </div>
         ))}
-      </> : <small className="mu">Todavía no registraste actividades hoy.</small>}
+      </> : <small className="mu">Todavía no registraste actividades en esta fecha.</small>}
       {gasto && gasto.kcal > 0 && (
         <>
           <div className="lin">
@@ -923,7 +942,7 @@ export default function ActividadFisica({onVerRutas}) {
       )}
       {onVerRutas && (
         <div className="botonera">
-          <button className="ghost" onClick={onVerRutas}>Ver mis rutas</button>
+          <button className="act-sec act-ancho" onClick={onVerRutas}>Ver mis rutas</button>
         </div>
       )}
     </section>

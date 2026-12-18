@@ -1,0 +1,12 @@
+/* M3 · Comidas Instrumento */
+.com-cab { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.com-kcal { font-size: 40px; line-height: 1; }
+.com-kcal small { font-size: 14px; color: var(--tx-2); margin-left: 6px; }
+.com-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.com-macro { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; color: var(--tx-2); }
+.com-macro b { font-size: 16px; color: var(--tx); white-space: nowrap; }
+.com-cena { margin: 0; font-size: 14px; }
+.com-cta { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 5; padding: var(--sp-3) 0; background: var(--bg); }
+.com-cta button { width: 100%; min-height: 52px; font-size: 16px; }
+.com-deshacer { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-3); border: 1px solid var(--ln); border-radius: var(--r-tile); background: var(--sf); }
+.com-deshacer button { min-height: 44px; }

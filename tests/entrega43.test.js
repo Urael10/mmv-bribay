@@ -77,12 +77,12 @@ test('check-in · cada escala tiene palabras cortas para los extremos y conserva
   assert.doesNotMatch(leer('src/styles.css'), /\.ck-leyenda/)
 })
 
-test('Peso · el círculo con ícono ocupa el lugar del anillo (mismo tamaño y grosor)', () => {
-  const hoy = leer('src/features/hoy/Hoy.jsx')
-  assert.match(hoy, /className="anillo anillo-fijo"[\s\S]{0,120}<Icono n="balanza"/)
-  assert.match(leer('src/ui/Icono.jsx'), /balanza:/)
+test('Peso · botón del panel Instrumento que abre «Actividad y cuerpo» (sin tesela ni anillo fijo)', () => {
+  assert.doesNotMatch(leer('src/features/hoy/Hoy.jsx'), /anillo-fijo|TeselaPeso/)
+  const panel = leer('src/features/hoy/PanelInstrumento.jsx')
+  assert.match(panel, /className="inst-peso" onClick=\{onActividad\}/)
+  assert.match(panel, /Peso de hoy: sin registrar/) // sin peso también hay acceso a cargarlo
   const css = leer('src/styles.css')
-  assert.match(css, /\.anillo-fijo \{[^}]*width: 44px;[^}]*height: 44px;[^}]*border: 4\.4px solid var\(--pista\)/s)
   assert.match(css, /\.anillo-pista,\s*\.anillo-arco \{[^}]*stroke-width: 3\.6;/s) // 3,6 de 36 sobre 44 px = 4,4 px
 })
 
@@ -367,7 +367,7 @@ test('Comidas · usa el estilo plano; Ajustes no', () => {
 })
 
 // ---------- reglas de arquitectura y dependencias ----------
-test('reglas · solo src/platform importa @capacitor/*; domain no conoce plataforma ni UI; Dexie v11; appId y esquema intactos', () => {
+test('reglas · solo src/platform importa @capacitor/*; domain no conoce plataforma ni UI; Dexie v12; appId y esquema intactos', () => {
   const fuera = archivosDe('src').filter(f => !f.startsWith('src/platform/') && /from ['"]@capacitor\/|import\(['"]@capacitor\//.test(leer(f)))
   assert.deepEqual(fuera, [])
   const dominio = archivosDe('src/domain').filter(f => /\.\.\/(platform|features|ui|data|services)\//.test(leer(f)))
@@ -375,7 +375,7 @@ test('reglas · solo src/platform importa @capacitor/*; domain no conoce platafo
   for (const [f, pk] of [['archivos', 'filesystem'], ['archivos', 'share'], ['atras', 'app'], ['notificaciones', 'local-notifications']])
     assert.ok(leer(`src/platform/${f}.js`).includes(`@capacitor/${pk}`), f + ' ' + pk)
   assert.match(leer('src/data/db.js'), /\.version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /\.version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /\.version\(13\)/)
   const cfg = leer('capacitor.config.ts')
   assert.match(cfg, /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(cfg, /androidScheme: 'https'/)

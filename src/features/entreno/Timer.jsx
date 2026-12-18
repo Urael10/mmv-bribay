@@ -8,6 +8,7 @@ import {
   enMarcha,
   pausarOReanudar,
   sumarRonda,
+  marcarSerie,
   terminar
 } from '../../services/reloj'
 import Icono from '../../ui/Icono'
@@ -39,6 +40,22 @@ export function Timer({onCerrar, onMinimizar}) {
         </small>
       )}
       {sube && !previo && <small className="mu">tope {mmss(pos.seg.s)}</small>}
+      {b.tipo === 'emom' && !previo && !pos.fin && (
+        <>
+          {st.esperando != null && (
+            <p role="status" style={{margin: '8px 0'}}>
+              El minuto cerró y te espero: marcá la serie y seguí, sin perderla.
+            </p>
+          )}
+          <button
+            className="plus"
+            aria-pressed={(st.marcadas || []).includes(st.esperando ?? pos.i)}
+            onClick={marcarSerie}
+          >
+            {(st.marcadas || []).includes(st.esperando ?? pos.i) ? 'Serie marcada' : 'Serie hecha'}
+          </button>
+        </>
+      )}
       {contar && !previo && (
         <button className="plus" onClick={sumarRonda}>
           +1 ronda ({st.r})

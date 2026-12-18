@@ -147,21 +147,20 @@ test('encaje: domain sigue puro y el servicio no cambió de dependencias', () =>
   assert.match(leer('src/features/recordatorios/Recordatorios.jsx'), /Si vas por delante con el\s+agua/)
 })
 
-test('reglas fijas y documentación: Dexie v11, appId y esquema intactos, sin dependencias nuevas, versión 0.52.0', () => {
+test('reglas fijas y documentación: Dexie v12, appId y esquema intactos, sin dependencias nuevas, versión 0.52.0', () => {
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.match(leer('capacitor.config.ts'), /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
   const pkg = JSON.parse(leer('package.json')),
     lock = JSON.parse(leer('package-lock.json'))
-  assert.equal(pkg.version, '0.52.0')
-  assert.equal(pkg.entrega, '51')
-  assert.equal(lock.version, '0.52.0')
-  assert.equal(lock.packages[''].version, '0.52.0')
+  assert.equal(pkg.version, '0.58.0')
+  assert.equal(pkg.entrega, '57')
+  assert.equal(lock.version, '0.58.0')
+  assert.equal(lock.packages[''].version, '0.58.0')
   assert.deepEqual(Object.keys(pkg.dependencies), [
     '@capacitor/android', '@capacitor/app', '@capacitor/core', '@capacitor/filesystem', '@capacitor/haptics',
-    '@capacitor/local-notifications', '@capacitor/share', '@fontsource/bebas-neue', '@fontsource/chakra-petch',
-    '@fontsource/inter', 'barcode-detector', 'dexie', 'react', 'react-dom'
+    '@capacitor/local-notifications', '@capacitor/share', '@capgo/background-geolocation', 'barcode-detector', 'dexie', 'react', 'react-dom'
   ])
   assert.match(leer('CHANGELOG.md'), /^# Historial de versiones de MMV\s+## v0\.52\.0 · Entrega 51/)
   assert.match(leer('CHANGELOG.md'), /## v0\.51\.0 · Entrega 50/)

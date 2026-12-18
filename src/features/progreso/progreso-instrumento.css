@@ -1,0 +1,8 @@
+/* M5 · Progreso Instrumento (reusa .inst de Hoy) */
+.prog-deltas { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: 14px; color: var(--tx-2); min-width: 0; }
+.prog-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-2); height: 72px; align-items: end; }
+.prog-dia { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: 100%; min-width: 0; }
+.prog-dia i { display: block; width: 100%; max-height: calc(100% - 18px); background: var(--pista); border-radius: 2px; }
+.prog-dia i.en-meta { background: var(--ac); }
+.prog-dia span { font-size: 12px; color: var(--tx-2); }
+.prog-rotulos { display: flex; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; font-size: 12px; color: var(--tx-2); min-width: 0; }

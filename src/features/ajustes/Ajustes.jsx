@@ -1,17 +1,19 @@
 import {useState, useEffect} from 'react'
 import {db, hoy, cfg, setCfg} from '../../data/db'
+import {leerMapaPermitido, guardarMapaPermitido, escucharMapaPermitido} from '../../ui/consentimientoMapa'
 import {exportar, restaurar, puedeCompartir, ultimoBackup, hayDatos, validarArchivoBackup} from '../../data/backup'
 import {archivos} from '../../platform/archivos'
 import {diasDesde} from '../../domain/backup'
 import {edadDe, proteinaObjetivo, ultima, PROT_KG} from '../../domain/cuerpo'
 import {probarIA} from '../../services/ia'
 import {avisoIA} from '../../domain/avisoIA'
-import {CLAVE_MAPA} from '../../domain/mapa'
 import {INFO, fechaBuild, buscarActualizacion, actualizarAhora} from '../../version'
 import Icono from '../../ui/Icono'
 import Recordatorios from '../recordatorios/Recordatorios'
 import {nivel as nivelFb, guardarNivel, sentir, confeti} from '../../services/feedback'
 import {NIVELES} from '../../domain/feedback'
+import {gpsNativo} from '../../platform/gpsNativo'
+import {resumirRegistroGps} from '../../domain/gpsNativo'
 
 function Version({onVersion}) {
   const [r, setR] = useState(null),
@@ -165,7 +167,7 @@ function Respaldo() {
       </p>
       <p className="mu">
         El archivo es texto legible, <b>sin cifrar</b>: si lo compartís o lo guardás fuera del dispositivo,
-        cualquiera que lo abra puede ver tus entrenos, comidas, medidas y rutas. Tu clave de IA no va en
+        cualquiera que lo abra puede ver tus entrenos, comidas, medidas y rutas, incluidas las trazas GPS exactas de tus salidas. Tu clave de IA no va en
         el archivo. Guardalo en un destino seguro.
       </p>
       <div className="botonera">
@@ -197,7 +199,7 @@ function Respaldo() {
             <button type="button" className="ghost" disabled={ocupado} onClick={() => hacer(nativo)}>
               Exportar datos actuales antes de restaurar
             </button>
-            <button type="button" className="pri" disabled={ocupado} onClick={confirmarRestaurar}>
+            <button type="button" disabled={ocupado} onClick={confirmarRestaurar}>
               {ocupado ? 'Restaurando…' : 'Confirmar y restaurar'}
             </button>
             <button
@@ -348,29 +350,190 @@ function ProbarIA({modelo, onModelo}) {
 }
 
 function MapaRutas() {
-  const [on, setOn] = useState(cfg(CLAVE_MAPA) === '1')
+  const [on, setOn] = useState(leerMapaPermitido)
+  // Sincronizado con «Activar mapa» de la ruta y con otras pestañas.
+  useEffect(() => escucharMapaPermitido(setOn), [])
   return (
     <section>
       <h3>Mapa de las rutas</h3>
       <p>
         Por defecto tus rutas se ven como un trazo dibujado en el teléfono, sin conexión. Si lo activás,
-        cada ruta tendrá un botón «Ver sobre el mapa» con OpenStreetMap de fondo.
+        el mapa de OpenStreetMap se muestra automático durante la salida en vivo y también en el resumen
+        al terminar (ahí con la ruta completa, sin recorte de extremos), y en el historial cada ruta
+        guardada tendrá un botón «Ver sobre el mapa».
       </p>
       <label className="check">
         <input
           type="checkbox"
           checked={on}
           onChange={e => {
-            setOn(e.target.checked)
-            setCfg(CLAVE_MAPA, e.target.checked ? '1' : '0')
+            guardarMapaPermitido(e.target.checked)
           }}
         />
         <span>Permitir el mapa de OpenStreetMap</span>
       </label>
       <small className="mu">
-        Al abrir el mapa, el teléfono le pide a los servidores de OpenStreetMap las imágenes de la zona
-        visible: ellos reciben esa zona y tu dirección de internet. No reciben tu nombre ni el resto de tus
-        datos, y la IA nunca recibe coordenadas ni trazos (solo totales como km y minutos). Con el mapa apagado no se contacta a nadie.
+        Al mostrar el mapa, el teléfono le pide a los servidores de OpenStreetMap las imágenes de la zona
+        visible: ellos reciben esa zona y tu dirección de internet. En vivo eso pasa solo mientras grabás,
+        así que reciben la zona por la que vas en ese momento; en el resumen y en el historial, la zona de
+        la ruta que estás mirando. No reciben tu nombre ni el resto de tus datos, y la IA nunca recibe
+        coordenadas ni trazos (solo totales como km y minutos). Con el mapa apagado no se contacta a nadie.
+      </small>
+    </section>
+  )
+}
+
+// Paso 0b del motor GPS: verifica el contrato del registro nativo en el teléfono real
+// (ids tras stop/start y tras clear, lectura paginada en caliente). No guarda actividades.
+function PruebaGpsPaso0() {
+  const [paso, setPaso] = useState(0),
+    [tramos, setTramos] = useState([]),
+    [error, setError] = useState(''),
+    [veredicto, setVeredicto] = useState('')
+  if (!gpsNativo.disponible()) {
+    return (
+      <section>
+        <h3>Prueba GPS paso 0b</h3>
+        <p className="mu">Esta prueba solo funciona en la app Android (APK). En la web, la pantalla debe quedar encendida para registrar.</p>
+      </section>
+    )
+  }
+  const rango = async () => {
+    const r = resumirRegistroGps(await gpsNativo.leerRegistro(0))
+    return r
+  }
+  const anotar = (nombre, r) =>
+    setTramos(t => [...t, {nombre, puntos: r.puntos, primerId: r.primerId, ultimoId: r.ultimoId,
+      huecoMaxSeg: Math.round(r.huecoMaxSeg), precisionMediaM: r.precisionMediaM}])
+  const correr = async fn => {
+    setError('')
+    try { await fn() } catch (e) { setError(String(e?.message || e)) }
+  }
+  const botones = [
+    ['1 · Empezar tramo A (caminá 3–5 min, pantalla apagada)', async () => {
+      await gpsNativo.borrarRegistro()
+      await gpsNativo.iniciar(({error: e}) => e && setError(e))
+      setPaso(1)
+    }],
+    ['2 · Terminar A y empezar B (caminá 3–5 min)', async () => {
+      await gpsNativo.detener()
+      anotar('A', await rango())
+      await gpsNativo.iniciar(({error: e}) => e && setError(e))
+      setPaso(2)
+    }],
+    ['3 · Leer en caliente (B sigue grabando)', async () => {
+      anotar('A+B en caliente', await rango())
+      setPaso(3)
+    }],
+    ['4 · Terminar, borrar y empezar C (caminá 2 min)', async () => {
+      await gpsNativo.detener()
+      anotar('A+B final', await rango())
+      await gpsNativo.borrarRegistro()
+      await gpsNativo.iniciar(({error: e}) => e && setError(e))
+      setPaso(4)
+    }],
+    ['5 · Terminar y ver veredicto', async () => {
+      await gpsNativo.detener()
+      const c = await rango()
+      anotar('C tras clear', c)
+      setPaso(5)
+      setVeredicto(
+        c.puntos > 0
+          ? 'Registro vivo tras clear. Revisá que los ids de C sean mayores que los de A+B y no se repitan; pasá esta captura.'
+          : 'Sin puntos en C: el registro no retomó tras clear. Pasá esta captura.'
+      )
+    }]
+  ]
+  return (
+    <section>
+      <h3>Prueba GPS paso 0b</h3>
+      <p>
+        Verifica el registro nativo en este teléfono (~15 min, con tramos caminando y pantalla apagada).
+        Tocá los pasos en orden. No guarda ninguna actividad. Si ya está registrando, no da error: sigue.
+      </p>
+      {error && <p>Error: {error}</p>}
+      {tramos.map((t, i) => (
+        <p key={i}>
+          {t.nombre}: {t.puntos} puntos · ids {t.primerId ?? '—'}–{t.ultimoId ?? '—'} · hueco máx{' '}
+          {t.huecoMaxSeg} s
+          {t.precisionMediaM != null && ` · precisión media ±${Math.round(t.precisionMediaM)} m`}
+        </p>
+      ))}
+      {veredicto && <p><b>{veredicto}</b></p>}
+      <div className="row">
+        {botones.map(([texto, fn], i) => (
+          <button key={texto} type="button" className={i === paso ? 'pri' : 'ghost'}
+            disabled={i !== paso} onClick={() => correr(fn)}>
+            {texto}
+          </button>
+        ))}
+        {paso >= 5 && (
+          <button type="button" className="ghost" onClick={() => { setPaso(0); setTramos([]); setVeredicto('') }}>
+            Repetir prueba
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+// M5 · Instrumento: tema claro/oscuro funcional y metas juntas. La densidad no
+// existía en la app: no se inventa. Backup (aviso sin cifrar) y clave de IA quedan como están.
+function Instrumento() {
+  const [tema, setTema] = useState(cfg('tema') === 'claro' ? 'claro' : 'oscuro'),
+    [pasos, setPasos] = useState(cfg('metapasos', '')),
+    [ordenHoy, setOrdenHoy] = useState(cfg('orden_hoy') === 'bicicleta' ? 'bicicleta' : 'caminata')
+  const aplicar = t => {
+    setTema(t)
+    setCfg('tema', t)
+    document.documentElement.classList.toggle('tema-claro', t === 'claro')
+  }
+  return (
+    <section>
+      <h3>Instrumento</h3>
+      <p>Tema</p>
+      <div className="row" role="group" aria-label="Tema">
+        {['oscuro', 'claro'].map(t => (
+          <button key={t} type="button" className="chip" aria-pressed={tema === t} onClick={() => aplicar(t)}>
+            {t === 'oscuro' ? 'Oscuro' : 'Claro'}
+          </button>
+        ))}
+      </div>
+      <p>Orden de Hoy a tu manera <span className="p95-tag">NUEVO</span></p>
+      <div className="row" role="group" aria-label="Orden de Hoy: acceso GPS primero">
+        {[['caminata', 'Caminata primero'], ['bicicleta', 'Bicicleta primero']].map(([k, n]) => (
+          <button
+            key={k}
+            type="button"
+            className="chip"
+            aria-pressed={ordenHoy === k}
+            style={{minHeight: 44}}
+            onClick={() => {
+              setOrdenHoy(k)
+              setCfg('orden_hoy', k)
+            }}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <small className="mu" style={{display: 'block', marginTop: 8}}>
+        {ordenHoy === 'bicicleta' ? 'Bicicleta primero en Hoy.' : 'Caminata primero en Hoy.'} Probalo y volvé a Hoy.
+      </small>
+      <p>Meta de pasos por día (vacío: 10.000)</p>
+      <input
+        type="number"
+        inputMode="numeric"
+        value={pasos}
+        placeholder="10000"
+        onChange={e => {
+          setPasos(e.target.value)
+          setCfg('metapasos', e.target.value)
+        }}
+      />
+      <small className="mu" style={{display: 'block', marginTop: 8}}>
+        Las metas de agua y calorías están abajo en «Ajustes». El backup sigue sin cifrar y tu clave de IA
+        no va en el archivo.
       </small>
     </section>
   )
@@ -392,10 +555,12 @@ export default function Ajustes({onVersion, irA}) {
   return (
     <>
       <Version onVersion={onVersion} />
+      <Instrumento />
       <Respaldo />
       <Perfil />
       <Recordatorios />
       <MapaRutas />
+      <PruebaGpsPaso0 />
       <UsoIA />
       <section>
         <h3>Ajustes</h3>

@@ -200,11 +200,12 @@ test('la base solo se toca desde src/data y src/features; el dominio no sabe de 
 })
 
 // ---------- Hoy y estilos ----------
-test('Hoy monta la nota entre el aviso y la rejilla, y la rejilla C sigue', () => {
+test('Hoy monta la nota entre el aviso y la hidratación, sin rejilla de teselas', () => {
   const h = leer('src/features/hoy/Hoy.jsx')
   assert.match(h, /import NotaDelDia from '\.\/NotaDelDia'/)
   assert.ok(h.indexOf('<AvisoDescarga />') < h.indexOf('<NotaDelDia />'))
-  assert.ok(h.indexOf('<NotaDelDia />') < h.indexOf('<div className="teselas">'))
+  assert.ok(h.indexOf('<NotaDelDia />') < h.indexOf('id="hoy-agua"'))
+  assert.doesNotMatch(h, /className="teselas"/)
   assert.doesNotMatch(leer('src/styles.css'), /propuesta A: lista/)
 })
 test('la franja es accesible: botón con aria-expanded y detalle oculto hasta abrirlo', () => {
@@ -234,12 +235,12 @@ test('documentación y reglas fijas', () => {
   assert.match(leer('README.md'), /senales \(señales y Nota del día/)
   assert.match(leer('DESIGN-TOKENS.md'), /## Nota del día \(v0\.46\.0\)/)
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.match(leer('capacitor.config.ts'), /appId: 'online\.bribayfitness\.mmv'/)
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), [
     '@capacitor/android', '@capacitor/app', '@capacitor/core', '@capacitor/filesystem', '@capacitor/haptics', '@capacitor/local-notifications',
-    '@capacitor/share', '@fontsource/bebas-neue', '@fontsource/chakra-petch', '@fontsource/inter', 'barcode-detector', 'dexie', 'react', 'react-dom'
+    '@capacitor/share', '@capgo/background-geolocation', 'barcode-detector', 'dexie', 'react', 'react-dom'
   ]) // Entrega 46: suma barcode-detector (escáner del WebView); Entrega 49: suma @capacitor/haptics
   assert.ok(!/publicar/.test(leer('.github/workflows/android-debug.yml')))
   assert.match(leer('android/app/build.gradle'), /package\.json/)

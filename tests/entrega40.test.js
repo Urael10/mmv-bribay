@@ -114,13 +114,12 @@ test('Hoy: ya no se inventa una calidad 3 en filas nuevas y la hora habitual sal
   assert.match(h, /habitualNoche\(hs, hoy\(\)\)/)
 })
 
-test('tesela de Sueño en Hoy: anillo contra la referencia, ícono de luna y texto accesible; abre el bloque de sueño', () => {
+test('fila de Sueño del panel en Hoy: abre el registro de sueño del check-in (sin tesela)', () => {
   const h = leer('src/features/hoy/Hoy.jsx')
-  assert.match(h, /function TeselaSueno\(\{h, cargado, onAbrir\}\)/ /* Entrega 49: suma `cargado` para no festejar al abrir */)
-  assert.match(h, /<Icono n="luna" tam=\{20\} \/>/)
-  assert.match(h, /<TeselaSueno h=\{h\} cargado=\{cargado\} onAbrir=\{\(\) => abrirCk\('hoy-sueno-reg'\)\} \/>/)
-  assert.ok(h.indexOf('<TeselaSueno') < h.indexOf('<TeselaPasos'))
-  assert.match(h, /Sueño: sin registrar/)
+  assert.doesNotMatch(h, /TeselaSueno/)
+  assert.match(h, /onSueno=\{\(\) => abrirCk\('hoy-sueno-reg'\)\}/)
+  assert.match(h, /useMeta\('sueno', cargado \?/) // el festejo sigue sin dispararse al abrir
+  assert.match(leer('src/features/hoy/PanelInstrumento.jsx'), /'sueno', 'Sueño'/)
   assert.match(leer('src/features/sueno/RegistroSueno.jsx'), /id="hoy-sueno-reg"[^>]*tabIndex=\{-1\}/)
 })
 
@@ -134,9 +133,9 @@ test('alarma: al guardar anota la noche (no las siestas) y la calidad opcional, 
   assert.match(h, /setH\(fila\)/)
 })
 
-test('sin cambios de datos: Dexie sigue en v11 (los campos nuevos viajan en la misma fila de hábitos)', () => {
+test('sin cambios de datos: Dexie sigue en v12 (los campos nuevos viajan en la misma fila de hábitos)', () => {
   assert.match(leer('src/data/db.js'), /db\.version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /db\.version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /db\.version\(13\)/)
   assert.match(leer('src/domain/sueno.js'), /^import \{sumaDias\} from '\.\/stats\.js'/m)
 })
 

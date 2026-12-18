@@ -44,12 +44,12 @@ test('escáner · el .wasm sale del paquete (sin CDN), se carga de forma dinámi
   assert.equal(mensajePausa('visible'), null)
 })
 
-test('versión 0.47.0 · Entrega 46; Dexie v11; appId y esquema intactos; publicar.yml sin tocar', () => {
+test('versión 0.47.0 · Entrega 46; Dexie v12; appId y esquema intactos; publicar.yml sin tocar', () => {
   const pkg = JSON.parse(leer('package.json'))
   assert.match(pkg.version, /^0\.(4[7-9]|[5-9]\d)\.\d+$/) // relajada en la Entrega 47: ya no fija la versión vigente
   assert.match(leer('CHANGELOG.md'), /## v0\.47\.0 · Entrega 46/)
   assert.match(leer('src/data/db.js'), /version\(11\)/)
-  assert.doesNotMatch(leer('src/data/db.js'), /version\(12\)/)
+  assert.doesNotMatch(leer('src/data/db.js'), /version\(13\)/)
   assert.match(leer('capacitor.config.ts'), /online\.bribayfitness\.mmv/)
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
 })
