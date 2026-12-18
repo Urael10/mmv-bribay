@@ -171,13 +171,13 @@ test('R6 acceso rápido caminata/bici en Hoy, orden personalizable (propuesta 9,
   assert.match(panel, /'Bicicleta'/)
 })
 
-test('versión 0.56.0 entrega 55 en package y lock', () => {
+test('versión 0.57.0 entrega 56 en package y lock', () => {
   const pkg = JSON.parse(leer('package.json')),
     lock = JSON.parse(leer('package-lock.json'))
-  assert.equal(pkg.version, '0.56.0')
-  assert.equal(pkg.entrega, '55')
-  assert.equal(lock.version, '0.56.0')
-  assert.equal(lock.packages[''].version, '0.56.0')
+  assert.equal(pkg.version, '0.57.0')
+  assert.equal(pkg.entrega, '56')
+  assert.equal(lock.version, '0.57.0')
+  assert.equal(lock.packages[''].version, '0.57.0')
 })
 
 // ---------- Correcciones auditoría agy ciega 6,0 (B1/B2/I1-I6/M1-M4) ----------

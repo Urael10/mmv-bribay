@@ -13,6 +13,8 @@ import {parsearMeta, promedioPasos, metaEfectiva, PROMEDIO_DIAS} from '../../dom
 import {sumaDias} from '../../domain/stats'
 import useMeta from './useMeta'
 import CanalSegmentado from '../../ui/CanalSegmentado'
+import {colorValor, etiquetaValor} from '../../domain/colorValor'
+import useTemaClaro from '../../ui/useTemaClaro'
 import Icono from '../../ui/Icono'
 import './instrumento.css'
 
@@ -30,6 +32,7 @@ const FILAS = [
 ]
 
 export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAbierta, onSueno, onEntreno, onCheckin, enCurso, checkinHecho, sinDato: sinDatoHoy, refresco}) {
+  const claro = useTemaClaro()
   const [dia, setDia] = useState(null),
     [error, setError] = useState(''), [sinDato, setSinDato] = useState(false),
     [metaPasos, setMetaPasos] = useState(null), // meta efectiva (configurada o promedio) solo para el festejo
@@ -187,15 +190,15 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
         <span className="inst-reloj mono">{reloj}</span>
       </div>
       <div className="inst-big">
-        <span className="inst-lectura mono">{dia.lectura ?? '—'}</span>
+        <span className="inst-lectura mono" style={dia.lectura!==null?{color:colorValor(dia.lectura,claro)}:undefined}>{dia.lectura ?? '—'}</span>
         <span className="inst-de mono">/100</span>
         <span className="inst-meta">Meta del día<b className="mono">{META_LECTURA}</b></span>
       </div>
       <CanalSegmentado total={20} hechos={segmentosLectura(dia.lectura || 0).llenos}
-        parcial={segmentosLectura(dia.lectura || 0).parcial} metaEn={17}
+        parcial={segmentosLectura(dia.lectura || 0).parcial} metaEn={17} degrade
         etiqueta={`Lectura ${dia.lectura ?? 0} de 100; cada segmento vale 5 puntos y la meta ${META_LECTURA} está en el borde del segmento 17`} />
       <div className="inst-meta-row">
-        <span>{sinDatos ? 'Sin datos de hoy' : 'Promedio de tus canales'}</span>
+        <span>{sinDatos ? 'Sin datos de hoy' : `Promedio de tus canales · ${etiquetaValor(dia.lectura)}`}</span>
         <span>{sobreMeta === null ? '' : sobreMeta === 0 ? 'En la meta' : sobreMeta > 0 ? `${textoPuntos(sobreMeta)} sobre la meta` : `${textoPuntos(-sobreMeta)} bajo la meta`}</span>
       </div>
       {delta !== null && (
@@ -270,7 +273,7 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
             className={'inst-fila' + (k === 'actividad' && popPasos ? ' pop' : '')}
             key={k}
             onClick={acciones[k]}
-            aria-label={`${nombre}: ${valor(c)}, ${textoPuntos(c.puntos)}`}
+            aria-label={`${nombre}: ${valor(c)}, ${textoPuntos(c.puntos)}, ${etiquetaValor(c.puntos)}`}
             {...(k === 'agua' ? {'aria-expanded': !!aguaAbierta, ...(aguaAbierta ? {'aria-controls': 'hoy-agua'} : {})} : {})}
           >
             <span className="inst-fila-top">
@@ -279,10 +282,10 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
                 <span className="inst-fila-n">{nombre}</span>
                 <span className="inst-fila-real">{valor(c)}</span>
               </span>
-              <span className="inst-fila-score mono">{c.puntos}</span>
+              <span className="inst-fila-score mono" style={{color:colorValor(c.puntos,claro)}}>{c.puntos} <small>{etiquetaValor(c.puntos)}</small></span>
               <Icono n="chevron-der" tam={18} className="inst-chev" />
             </span>
-            {total > 0 && <CanalSegmentado total={total} hechos={hechos} decorativo />}
+            {total > 0 && <CanalSegmentado total={total} hechos={hechos} decorativo degrade />}
             <span className="inst-fila-nota">{nota}</span>
           </button>
         )

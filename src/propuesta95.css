@@ -1,4 +1,4 @@
-/* Propuesta 9,5 (0.56.0): filas compactas, switches, historial y data-viz.
+/* Propuesta 9,5 (0.57.0): filas compactas, switches, historial y data-viz.
    Solo tokens existentes (claro y oscuro salen de tokens.css); mínimo 12 px,
    toques ≥44 px, inputs ≥16 px, sin animación con reducir movimiento. */
 .p95-tag { display: inline-block; padding: 2px 8px; border: 1px solid var(--bd); border-radius: 999px; background: var(--sf-2); color: var(--tx-2); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
@@ -16,7 +16,7 @@
 .p95-switch[aria-checked='true']::after { transform: translateX(20px); background: var(--ac); }
 .p95-canal-parcial { position: relative; overflow: hidden; }
 .p95-canal-parcial i { position: relative; }
-.p95-canal-parcial i.parcial::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--parcial, 0%); background: var(--ac); border-radius: inherit; }
+.p95-canal-parcial i.parcial::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--parcial, 0%); background: var(--seg-color, var(--ac)); border-radius: inherit; }
 .p95-canal-parcial i.meta { outline: 2px solid var(--tx-2); outline-offset: 1px; }
 .p95-paso-cuenta { margin: var(--sp-2) 0 0; font-size: 13px; color: var(--tx-2); }
 .p95-tabs { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-3) 0; }

@@ -1,4 +1,4 @@
-// Igual a la maqueta Instrumento (v0.54.0 · entrega 53; versión vigente 0.56.0 entrega 55): Hoy y Actividad con
+// Igual a la maqueta Instrumento (v0.54.0 · entrega 53; versión vigente 0.57.0 entrega 56): Hoy y Actividad con
 // los valores exactos de la maqueta aprobada. Solo presentación: la lógica A′
 // (siguiente paso, slot, estados lento/fallo) no cambia.
 import test from 'node:test'
@@ -16,11 +16,11 @@ test('panel de la maqueta: 88px, 20 segmentos, meta a la derecha, reloj', () => 
   assert.match(panel, /inst-meta/)
   assert.match(panel, /inst-reloj/)
   assert.match(leer('src/tokens.css'), /--mq-lime: #c8f04e/)
-  assert.match(leer('src/tokens.css'), /--mq-card: #151617/)
+  assert.match(leer('src/tokens.css'), /--mq-card: #0e140f/)
 })
 
 test('sin tick de meta: segmentos blancos, ningún contorno-cero', () => {
-  assert.match(css, /\.hoy \.canal i\.on \{ background: var\(--mq-segon\); box-shadow: none; \}/)
+  assert.match(css, /\.hoy \.canal i\.on \{ background: var\(--seg-color, var\(--canal-on\)\); box-shadow: none; \}/)
   assert.match(css, /\.hoy \.inst \.canal i:last-child \{ outline: none; \}/)
   // la meta se lee en el valor real de cada fila, incluido Sueño sin registrar
   assert.match(panel, /sin registrar · meta/)
@@ -70,12 +70,12 @@ test('Actividad mismo sistema: botones 64px sin glow, pasos hero 62px', () => {
   assert.match(css, /\.hoy \.pasos-inst \.pasos-n \{ font-size: 62px/)
 })
 
-test('lógica A′ intacta y versión 0.56.0 entrega 55', () => {
+test('lógica A′ intacta y versión 0.57.0 entrega 56', () => {
   assert.match(hoy, /ctaEntreno\(\{enCurso: enCursoSlot/)
   assert.match(panel, /setTimeout\(\(\) => \{ if \(vigente\) setSinDato\(true\) \}, 3000\)/)
   const pkg = JSON.parse(leer('package.json'))
-  assert.equal(pkg.version, '0.56.0')
-  assert.equal(pkg.entrega, '55')
+  assert.equal(pkg.version, '0.57.0')
+  assert.equal(pkg.entrega, '56')
 })
 
 // Auditoría ciega Antigravity 6,5/10 sobre este diff: B1-B4, I1-I4, M1-M4.
@@ -125,7 +125,7 @@ test('M1-M4: botón actividad, aria peso dinámico, fila flex, canal decorativo'
   assert.match(panel, /aria-label=\{pesoInfo\?\.hoy[\s\S]*?Editar en Actividad y cuerpo[\s\S]*?Registrar en Actividad y cuerpo/)
   assert.doesNotMatch(panel, /aria-label="Peso: abrir/)
   assert.match(css, /\.inst-fila-txt \{ display: block; flex: 1; min-width: 0; \}/)
-  assert.match(panel, /<CanalSegmentado total=\{total\} hechos=\{hechos\} decorativo \/>/)
+  assert.match(panel, /<CanalSegmentado total=\{total\} hechos=\{hechos\} decorativo degrade \/>/)
   assert.match(canal, /if \(decorativo\) return <span className=\{clase\} aria-hidden="true">/)
   assert.match(canal, /role="progressbar"/) // otros usos intactos
   assert.match(panel, /aguaAbierta \? \{'aria-controls': 'hoy-agua'\} : \{\}/)

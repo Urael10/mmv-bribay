@@ -1,4 +1,4 @@
-// Propuesta 9,5 (0.56.0, entrega 55): dominio puro de lo reorganizado y lo nuevo.
+// Propuesta 9,5 (0.57.0, entrega 56): dominio puro de lo reorganizado y lo nuevo.
 // Sin UI ni base: historial de rutinas, origen, cierre del día, descanso EMOM
 // adaptable, porción que aprende, semana en una frase, orden de Hoy y las
 // visualizaciones de Progreso (tendencia, dumbbell, constancia). Todo sale de

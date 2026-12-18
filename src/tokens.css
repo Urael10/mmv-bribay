@@ -8,8 +8,8 @@
   color-scheme: dark;
 
   /* Superficies */
-  --bg: #111417; /* fondo de la app y de los campos */
-  --sf: #1a1e23; /* tarjetas */
+  --bg: #050807; /* fondo de la app y de los campos */
+  --sf: #0e140f; /* tarjetas */
   --sf-grad: linear-gradient(165deg, #20262d 0%, #161a1f 55%, #13171c 100%); /* profundidad premium */
   --glow-bg: radial-gradient(120% 60% at 50% -10%, rgba(184,255,0,0.07), transparent 60%);
   --sf-2: #242a31; /* chips, botones deshabilitados, estados */
@@ -17,11 +17,12 @@
   /* Líneas */
   --ln: #2e353d; /* separadores decorativos (no marcan nada tocable) */
   --bd: #828b95; /* borde de todo control tocable o campo (≥ 3:1) */
+  --canal-on: #b8ff00; --canal-off: #26301f; /* canal segmentado sin degradé */
   --pista: #767f89; /* pista vacía de los anillos: visible con el anillo en 0 (≥ 3:1 sobre --bg) */
 
   /* Texto */
   --tx: #f2f0e9; /* primario: títulos y valores (≥ 7:1) */
-  --tx-2: #c9cdd2; /* secundario: ayudas, unidades, etiquetas (≥ 4,5:1 también sobre el hero) */
+  --tx-2: #c7d8c0; /* secundario: ayudas, unidades, etiquetas (≥ 4,5:1 también sobre el hero) */
   --tx-3: #adb3ba; /* placeholders (≥ 4,5:1 sobre --bg) */
   --tx-dis: #7d858f; /* texto deshabilitado (exento de contraste, se lee igual) */
   --mu: var(--tx-2); /* alias histórico: .mu y var(--mu) siguen funcionando */
@@ -129,12 +130,11 @@
   --fs-56: 56px;
 
   /* Maqueta Instrumento aprobada (Hoy/Actividad/nav): valores exactos */
-  --mq-card: #151617; --mq-card2: #1f2122; --mq-line: #2e3032;
-  --mq-ink: #f2f3ef; --mq-muted: #b6bab0; --mq-faint: #9aa093;
+  --mq-card: #0e140f; --mq-card2: #16200f; --mq-line: #2a3a24;
+  --mq-ink: #f2f3ef; --mq-muted: #c7d8c0; --mq-faint: #a9bda2;
   --mq-lime: #c8f04e; --mq-onlime: #141a05;
-  --mq-segon: #e8eae2; --mq-segoff: #33363a;
-  --mq-navbg: rgba(13, 14, 15, 0.96);
-  --mq-bg: #0e0f10;
+  --mq-navbg: rgba(5, 8, 7, 0.96);
+  --mq-bg: #050807;
 }
 
 /* Tema claro Instrumento: lima eléctrica oscurecida hasta AA sobre claro */
@@ -150,6 +150,7 @@
   --sf-active: #e3e0d5;
   --ln: #d8d5cb;
   --bd: #6d7278;
+  --canal-on: #101210; --canal-off: #d3d7ca;
   --pista: #7a7f85;
   --tx: #191c1f;
   --tx-2: #3f444a;
@@ -178,7 +179,6 @@
   --mq-card: #ffffff; --mq-card2: #eceee6; --mq-line: #c4c8bb;
   --mq-ink: #101210; --mq-muted: #3c423a; --mq-faint: #4c534a;
   --mq-lime: #3d6206; --mq-onlime: #ffffff;
-  --mq-segon: #101210; --mq-segoff: #d3d7ca;
   --mq-navbg: rgba(255, 255, 255, 0.97);
   --mq-bg: #f6f6f0;
 }

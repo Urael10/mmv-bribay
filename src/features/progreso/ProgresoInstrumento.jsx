@@ -8,6 +8,8 @@ import {sumaDias} from '../../domain/stats'
 import {
   diasDesdeDatos, tendencia28, dumbbellCanales, constancia12, semanaEnFrase, diaConRegistro, textoPuntos
 } from '../../domain/propuesta95'
+import {colorValor, etiquetaValor} from '../../domain/colorValor'
+import useTemaClaro from '../../ui/useTemaClaro'
 import './progreso-instrumento.css'
 
 // M5 · Progreso Instrumento: comparación automática contra el promedio derivado
@@ -46,6 +48,7 @@ function GraficoPeso({r}) {
 }
 
 export default function ProgresoInstrumento() {
+  const claro = useTemaClaro()
   const [d, setD] = useState(null),
     [error, setError] = useState(''),
     [pasoGuardado, setPasoGuardado] = useState(() => {
@@ -131,7 +134,7 @@ export default function ProgresoInstrumento() {
     <section className="inst" aria-label="Progreso Instrumento">
       <div className="inst-cab">
         <span className="eti">Contra tu promedio</span>
-        <b className="mono inst-lectura">
+        <b className="mono inst-lectura" style={cmp.hoy.lectura!==null&&cmp.hoy.lectura!==undefined?{color:colorValor(cmp.hoy.lectura,claro)}:undefined}>
           {cmp.hoy.lectura ?? '—'}
           <small>/100 · meta {META_LECTURA}</small>
         </b>
@@ -146,7 +149,7 @@ export default function ProgresoInstrumento() {
         aria-label={`Semana: ${cmp.semana.map(x => x.lectura ?? 'sin dato').join(', ')}`}>
         {cmp.semana.map(x => (
           <div key={x.fecha} className="prog-dia">
-            <i style={{height: `${Math.max(4, x.lectura ?? 0)}%`}} className={x.lectura >= META_LECTURA ? 'en-meta' : ''} />
+            <i style={{height: `${Math.max(4, x.lectura ?? 0)}%`, ...(x.lectura!==null&&x.lectura!==undefined?{background:colorValor(x.lectura,claro)}:{})}} className={x.lectura >= META_LECTURA ? 'en-meta' : ''} />
             <span className="mono">{x.lectura ?? '—'}</span>
           </div>
         ))}
@@ -185,7 +188,7 @@ export default function ProgresoInstrumento() {
               <circle key={pt.fecha} r={i === tendencia.puntos.length - 1 ? 5 : 3}
                 cx={24 + (tendencia.puntos.length === 1 ? 324 : (i / (tendencia.puntos.length - 1)) * 324)}
                 cy={150 - (Math.max(40, Math.min(100, pt.lectura)) - 40) * 1.8}
-                fill="var(--ac)" />
+                fill={colorValor(pt.lectura,claro)} />
             ))}
           </svg>
           <div className="prog-rotulos mono">
@@ -206,13 +209,13 @@ export default function ProgresoInstrumento() {
               <div className="p95-dumbbell-fila" key={x.canal}>
                 <span className="p95-dumbbell-cab">
                   <b>{x.nombre}</b>
-                  <span className="mono">hoy {x.hoy}{x.promedio !== null ? ` · promedio ${x.promedio} (${x.dias} días)` : ' · sin promedio todavía'}</span>
+                  <span className="mono">hoy {x.hoy} {etiquetaValor(x.hoy)}{x.promedio !== null ? ` · promedio ${x.promedio} (${x.dias} días)` : ' · sin promedio todavía'}</span>
                 </span>
                 <span className="p95-pista" role="img"
                   aria-label={`${x.nombre}: hoy ${textoPuntos(x.hoy)}${x.promedio !== null ? `, promedio ${x.promedio}` : ''}, meta ${x.meta}`}>
                   <i className="meta" style={{left: x.meta + '%'}} />
                   {x.promedio !== null && <i className="prom" style={{left: x.promedio + '%'}} />}
-                  <i className="hoy" style={{left: x.hoy + '%'}} />
+                  <i className="hoy" style={{left: x.hoy + '%', background: colorValor(x.hoy, claro)}} />
                 </span>
               </div>
             ))}

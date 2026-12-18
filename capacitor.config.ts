@@ -11,7 +11,7 @@ const config: CapacitorConfig = {
   appName: 'Mi Mejor Versión',
   webDir: 'dist',
   // Mismo color que --bg (tokens.css) y theme-color de index.html: evita el destello blanco antes del primer dibujo.
-  backgroundColor: '#111417',
+  backgroundColor: '#050807',
   server: {androidScheme: 'https'},
   // Motor GPS: sin puente heredado. La fuente es el registro nativo paginado y el callback es solo aviso,
   // así que el corte de callbacks en segundo plano no debería importar (se verifica en el paso 0b de campo).
