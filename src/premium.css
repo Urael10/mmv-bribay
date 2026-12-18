@@ -361,7 +361,7 @@ details.avanzado {
 .hoy .act-tit { font-size: 16px; font-weight: 700; }
 .hoy .act-inst input, .hoy .act-inst select { min-height: 48px; border-radius: 8px; }
 .hoy .gps-inst .gps-dist { font-size: 62px; font-weight: 600; letter-spacing: -0.03em; }
-.hoy .gps-inst .gps-dato { font-size: clamp(20px, 5.8vw, 29px); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.hoy .gps-inst .gps-dato { font-size: clamp(15px, 4.7vw, 25px); font-weight: 600; min-width: 0; overflow-wrap: break-word; }
 .hoy .gps-inst .gps-hoja { border: 1px solid var(--mq-line); border-radius: 10px; background: var(--mq-card); }
 .hoy .trazo, .hoy .mapa { border-radius: 10px; border: 1px solid var(--mq-line); }
 
@@ -476,3 +476,11 @@ nav button.on:hover:not(:disabled), nav button.on:active:not(:disabled),
   background: var(--mq-lime); border-color: var(--mq-lime); color: var(--mq-onlime);
 }
 .hoy .hoy-filas .sq-chip.on::before { content: none; }
+
+/* Ruta en vivo dentro de Hoy: mismo sistema maqueta, celdas sin recorte a 320px */
+.hoy .gps-inst .gps-ruta-vacia { border: 1px dashed var(--mq-line); border-radius: 10px; background: var(--mq-card); color: var(--mq-muted); }
+.hoy .gps-inst .gps-celda-ancha { grid-column: span 2; }
+.hoy .gps-inst .gps-hold-relleno { background: var(--mq-onlime); opacity: .3; }
+/* I1 (agy 8,5) · Celda con menos padding en pantallas angostas: a 320px
+   «calculando» entra sin partirse (con el clamp 15px/4,7vw de arriba). */
+@media (max-width: 360px) { .hoy .gps-inst .gps-fila > div { padding: 10px; } }

@@ -35,3 +35,17 @@ export async function importarGpx(texto, ocultarM) {
   if (nuevas.length) await db.rutas.bulkAdd(nuevas)
   return {agregadas: nuevas.length, repetidas, invalidas: r.invalidas}
 }
+
+// Comparación del resumen (ruta en vivo): agregados del mismo tipo SIN puntos.
+// Se recorre con cursor y se proyecta fila a fila: el trazo nunca entra a la
+// lista que recibe la comparación ni queda retenido en memoria.
+export async function agregadosComparacionRuta(tipo) {
+  const agregados = []
+  await db.rutas
+    .where('tipo')
+    .equals(tipo)
+    .each(r =>
+      agregados.push({id: r.id, tipo: r.tipo, inicio: r.inicio, distM: r.distM, seg: r.seg, ritmo: r.ritmo})
+    )
+  return agregados
+}

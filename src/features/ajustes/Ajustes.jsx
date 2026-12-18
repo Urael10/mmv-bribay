@@ -356,7 +356,9 @@ function MapaRutas() {
       <h3>Mapa de las rutas</h3>
       <p>
         Por defecto tus rutas se ven como un trazo dibujado en el teléfono, sin conexión. Si lo activás,
-        cada ruta tendrá un botón «Ver sobre el mapa» con OpenStreetMap de fondo.
+        el mapa de OpenStreetMap se muestra automático durante la salida en vivo y también en el resumen
+        al terminar (ahí con la ruta completa, sin recorte de extremos), y en el historial cada ruta
+        guardada tendrá un botón «Ver sobre el mapa».
       </p>
       <label className="check">
         <input
@@ -370,9 +372,11 @@ function MapaRutas() {
         <span>Permitir el mapa de OpenStreetMap</span>
       </label>
       <small className="mu">
-        Al abrir el mapa, el teléfono le pide a los servidores de OpenStreetMap las imágenes de la zona
-        visible: ellos reciben esa zona y tu dirección de internet. No reciben tu nombre ni el resto de tus
-        datos, y la IA nunca recibe coordenadas ni trazos (solo totales como km y minutos). Con el mapa apagado no se contacta a nadie.
+        Al mostrar el mapa, el teléfono le pide a los servidores de OpenStreetMap las imágenes de la zona
+        visible: ellos reciben esa zona y tu dirección de internet. En vivo eso pasa solo mientras grabás,
+        así que reciben la zona por la que vas en ese momento; en el resumen y en el historial, la zona de
+        la ruta que estás mirando. No reciben tu nombre ni el resto de tus datos, y la IA nunca recibe
+        coordenadas ni trazos (solo totales como km y minutos). Con el mapa apagado no se contacta a nadie.
       </small>
     </section>
   )
@@ -476,7 +480,8 @@ function PruebaGpsPaso0() {
 // existía en la app: no se inventa. Backup (aviso sin cifrar) y clave de IA quedan como están.
 function Instrumento() {
   const [tema, setTema] = useState(cfg('tema') === 'claro' ? 'claro' : 'oscuro'),
-    [pasos, setPasos] = useState(cfg('metapasos', ''))
+    [pasos, setPasos] = useState(cfg('metapasos', '')),
+    [ordenHoy, setOrdenHoy] = useState(cfg('orden_hoy') === 'bicicleta' ? 'bicicleta' : 'caminata')
   const aplicar = t => {
     setTema(t)
     setCfg('tema', t)
@@ -493,6 +498,27 @@ function Instrumento() {
           </button>
         ))}
       </div>
+      <p>Orden de Hoy a tu manera <span className="p95-tag">NUEVO</span></p>
+      <div className="row" role="group" aria-label="Orden de Hoy: acceso GPS primero">
+        {[['caminata', 'Caminata primero'], ['bicicleta', 'Bicicleta primero']].map(([k, n]) => (
+          <button
+            key={k}
+            type="button"
+            className="chip"
+            aria-pressed={ordenHoy === k}
+            style={{minHeight: 44}}
+            onClick={() => {
+              setOrdenHoy(k)
+              setCfg('orden_hoy', k)
+            }}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <small className="mu" style={{display: 'block', marginTop: 8}}>
+        {ordenHoy === 'bicicleta' ? 'Bicicleta primero en Hoy.' : 'Caminata primero en Hoy.'} Probalo y volvé a Hoy.
+      </small>
       <p>Meta de pasos por día (vacío: 10.000)</p>
       <input
         type="number"

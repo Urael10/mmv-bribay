@@ -1,12 +1,255 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
-import {db, hoy} from '../../data/db'
+import {db, hoy, cfg} from '../../data/db'
 import {gpsNativo} from '../../platform/gpsNativo'
 import {crearMotorGps} from '../../services/motorGps'
 import {calcularMotorGps, estadoSenalGps} from '../../domain/motorGps'
 import {armarRuta, RUTA_CFG} from '../../domain/rutas'
-import {guardarRutaMotor} from '../../data/rutas'
+import {guardarRutaMotor, agregadosComparacionRuta} from '../../data/rutas'
 import {flagInstrumentoGps, controlesGps, puedeGuardarGps, senalHonesta, checkpointGps, recuperacionGps} from '../../domain/instrumento'
+import {CLAVE_MAPA} from '../../domain/mapa'
+import {
+  metricasEnVivo,
+  compararSalida,
+  formatoRitmoVivo,
+  formatoVelocidadViva,
+  HOLD_MS,
+  debeTerminarHold,
+  progresoHold
+} from '../../domain/rutaEnVivo'
+import MapaOsm from '../../ui/MapaOsm'
+import TrazoSvg from '../../ui/TrazoSvg'
 import './actividad-instrumento.css'
+
+// R1/R4 · Ruta visible durante la grabación y en el resumen: mapa OSM solo
+// con el consentimiento guardado (Ajustes); si no, trazo SVG sin teselas con
+// el aviso en llano. Sin puntos todavía, estado honesto, nunca hueco vacío.
+// El punto lleno es la posición actual en vivo y el final en el resumen
+// (prop enVivo). Sin conexión el trazo sigue: no depende de la red.
+function RutaVisual({segs, etiqueta, enVivo = false}) {
+  // M2 · En vivo el punto lleno es la posición actual; en el resumen es el final.
+  const textoPunto = enVivo ? 'El punto lleno es tu posición actual.' : 'El punto lleno es el final de la ruta.'
+  const hayPuntos = (segs || []).some(g => g?.length)
+  if (!hayPuntos)
+    return (
+      <div className="gps-ruta-vacia" role="status">
+        Esperando señal GPS… la ruta aparece acá con el primer punto.
+      </div>
+    )
+  let mapaPermitido = false
+  try {
+    mapaPermitido = cfg(CLAVE_MAPA) === '1'
+  } catch {}
+  if (mapaPermitido)
+    return (
+      <div className="gps-ruta">
+        <MapaOsm segs={segs} ancho={320} alto={220} etiqueta={etiqueta} />
+        <small className="mu">{textoPunto}</small>
+      </div>
+    )
+  return (
+    <div className="gps-ruta">
+      <TrazoSvg
+        segs={segs}
+        ancho={320}
+        alto={220}
+        etiqueta={etiqueta}
+        className={enVivo ? 'gps-trazo gps-trazo-vivo' : 'gps-trazo'}
+      />
+      <small className="mu">
+        Trazo sin mapa: el mapa de OpenStreetMap está apagado (se activa en Ajustes › Mapa de las
+        rutas). {textoPunto} Sin conexión el trazo sigue igual.
+      </small>
+    </div>
+  )
+}
+
+// I6 · Dato con la unidad en <small>: el número manda y «min/km» no fuerza
+// el ancho de la celda a 320 px. Sin dato, «calculando» sin unidad.
+function DatoVivo({texto}) {
+  if (!texto) return <div className="gps-dato">calculando</div>
+  const corte = texto.lastIndexOf(' ')
+  return (
+    <div className="gps-dato">
+      {texto.slice(0, corte)} <small>{texto.slice(corte + 1)}</small>
+    </div>
+  )
+}
+
+// R3 · Terminar manteniendo apretado 1,2 s (maqueta), con relleno de
+// progreso. Toque corto no termina y muestra el aviso. Teclado: mantener
+// Enter o Espacio (keydown sin repeat / keyup), misma regla.
+function BotonTerminarHold({disabled, onTerminar, extraDescribedBy}) {
+  const [progreso, setProgreso] = useState(0)
+  const [avisoCorto, setAvisoCorto] = useState(false)
+  // B2 · Alternativa accesible sin mantener apretado: botón secundario que
+  // abre confirmación inline en 2 pasos (Confirmar/Cancelar). El hold no
+  // puede ser la única vía (motricidad, lector de pantalla, switch).
+  const [confirmando, setConfirmando] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  // M1 (agy 8,5) · Foco de la confirmación en 2 pasos: al abrir va a
+  // Confirmar y al cancelar vuelve al disparador (que se remonta al cerrar,
+  // por eso la vuelta se hace en el efecto y no en el click). Sin
+  // aria-controls en el disparador: el panel no está montado mientras el
+  // disparador se ve, y apuntar a un id ausente es peor que no apuntar.
+  const disparadorRef = useRef(null)
+  const confirmarRef = useRef(null)
+  const devolverFocoRef = useRef(false)
+  const inicioRef = useRef(null)
+  const timerRef = useRef(null)
+  const hechoRef = useRef(false)
+  const montadoRef = useRef(true)
+  const limpiar = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current)
+    timerRef.current = null
+    inicioRef.current = null
+  }, [])
+  useEffect(() => {
+    montadoRef.current = true
+    return () => {
+      montadoRef.current = false
+      limpiar()
+    }
+  }, [limpiar])
+  useEffect(() => {
+    if (confirmando) confirmarRef.current?.focus()
+    else if (devolverFocoRef.current) {
+      devolverFocoRef.current = false
+      disparadorRef.current?.focus()
+    }
+  }, [confirmando])
+  // Si se deshabilita a mitad del hold (ocupado, distancia que cae a 0), el
+  // timer muere ahí: nada termina solo con el botón deshabilitado.
+  useEffect(() => {
+    if (disabled) {
+      limpiar()
+      setProgreso(0)
+      setConfirmando(false)
+    }
+  }, [disabled, limpiar])
+
+  const ejecutar = () => {
+    hechoRef.current = true
+    setEnviando(true)
+    // Si terminar falla y la sesión sigue en pausa, el botón se rearma para
+    // poder reintentar; si salió bien, este componente se desmonta.
+    Promise.resolve(onTerminar())
+      .catch(() => {})
+      .finally(() => {
+        if (montadoRef.current) {
+          hechoRef.current = false
+          setEnviando(false)
+          setProgreso(0)
+          setConfirmando(false)
+        }
+      })
+  }
+  const empezar = () => {
+    if (disabled || inicioRef.current !== null || hechoRef.current) return
+    setAvisoCorto(false)
+    inicioRef.current = Date.now()
+    timerRef.current = setInterval(() => {
+      const ms = Date.now() - inicioRef.current
+      setProgreso(progresoHold(ms))
+      if (debeTerminarHold(ms)) {
+        limpiar()
+        setProgreso(1)
+        ejecutar()
+      }
+    }, 50)
+  }
+  const soltar = () => {
+    if (inicioRef.current === null) return
+    const ms = Date.now() - inicioRef.current
+    limpiar()
+    setProgreso(0)
+    if (!debeTerminarHold(ms)) setAvisoCorto(true) // toque corto: no termina
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="pri gps-terminar gps-hold"
+        disabled={disabled || enviando}
+        aria-describedby={`gps-hold-hint${extraDescribedBy ? ' ' + extraDescribedBy : ''}`}
+        onPointerDown={e => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return // clic derecho/medio no mantiene
+          e.preventDefault()
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId) // soltar fuera igual llega acá
+          } catch {}
+          empezar()
+        }}
+        onPointerUp={soltar}
+        onPointerLeave={soltar}
+        onPointerCancel={soltar}
+        onContextMenu={e => e.preventDefault()}
+        onKeyDown={e => {
+          if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+            e.preventDefault()
+            empezar()
+          }
+        }}
+        onKeyUp={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            soltar()
+          }
+        }}
+        onBlur={soltar}
+      >
+        <span className="gps-hold-relleno" style={{width: `${Math.round(progreso * 100)}%`}} aria-hidden="true" />
+        <span className="gps-hold-texto">Terminar y guardar</span>
+      </button>
+      {/* role=status montado desde el inicio: si aparece recién con el aviso,
+          el lector de pantalla puede no anunciar el cambio. */}
+      <p id="gps-hold-hint" className="mu gps-nota" role="status">
+        {avisoCorto
+          ? `Todavía no: mantené apretado ${(HOLD_MS / 1000).toFixed(1).replace('.', ',')} segundos para terminar, o usá «Terminar sin mantener apretado».`
+          : `Mantené apretado ${(HOLD_MS / 1000).toFixed(1).replace('.', ',')} segundos para terminar (o Enter/Espacio).`}
+      </p>
+      {!confirmando ? (
+        <button
+          type="button"
+          ref={disparadorRef}
+          className="ghost gps-terminar-alt"
+          disabled={disabled || enviando}
+          aria-expanded={confirmando}
+          onClick={() => setConfirmando(true)}
+        >
+          Terminar sin mantener apretado
+        </button>
+      ) : (
+        <div id="gps-confirmar-terminar" className="gps-confirmar" role="group" aria-label="Confirmar terminar y guardar">
+          <span>¿Terminar y guardar la salida?</span>
+          <div className="gps-confirmar-acciones">
+            <button
+              type="button"
+              ref={confirmarRef}
+              className="pri"
+              disabled={disabled || enviando}
+              onClick={() => {
+                if (!hechoRef.current) ejecutar()
+              }}
+            >
+              Confirmar
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              disabled={enviando}
+              onClick={() => {
+                devolverFocoRef.current = true
+                setConfirmando(false)
+              }}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
 
 // Motor GPS nativo (APK): caminata/bicicleta con pantalla apagada.
 // La fuente es el registro nativo paginado; esta pantalla solo observa la sesión.
@@ -23,6 +266,9 @@ export default function MotorGps() {
     try { return flagInstrumentoGps(localStorage.getItem('mv_instrumento_gps')) } catch { return true }
   })
   const motorRef = useRef(null)
+  // I5/M1 · Calc que realmente se guardó al finalizar (el servicio descarta
+  // el retorno de guardarActividad) y si la ruta entró al historial.
+  const ultimoGuardadoRef = useRef(null)
 
   if (!motorRef.current) {
     motorRef.current = crearMotorGps({
@@ -46,6 +292,7 @@ export default function MotorGps() {
           ocultarM: RUTA_CFG.ocultarM
         })
         if (fila) await guardarRutaMotor({...fila, id, distanciaEstimadaM: Math.round(calc.distanciaEstimadaM)})
+        ultimoGuardadoRef.current = {id, calc, rutaGuardada: !!fila}
         await db.actividades.put({
           id: ses.id,
           fecha,
@@ -122,7 +369,7 @@ export default function MotorGps() {
     edadSeg: ultimo?.time ? Math.max(0, (Date.now() - ultimo.time) / 1000) : null
   })
 
-  const actuar = async (fn, okMsg) => {
+  const actuar = async (fn, okMsg, {mantenerOcupado = false} = {}) => {
     setOcupado(true)
     try {
       const r = await fn()
@@ -138,7 +385,9 @@ export default function MotorGps() {
     } catch (e) {
       setMensaje(String(e?.message || e))
     } finally {
-      setOcupado(false)
+      // I5 · Terminar mantiene ocupado hasta armar la comparación: si se
+      // libera acá, se puede arrancar otra salida y el resumen llega tarde.
+      if (!mantenerOcupado) setOcupado(false)
     }
   }
 
@@ -164,18 +413,77 @@ export default function MotorGps() {
     : null
   const hoja = recuperacionGps({haySesion: !!sesion, servicioVivo: recuperada?.servicioVivo, estado: sesion?.estado, huerfano})
   const km = calc ? (calc.distanciaMedidaM / 1000).toFixed(2).replace('.', ',') : '0,00'
-  const ritmo =
-    sesion?.tipo === 'bicicleta'
-      ? `${(calc?.velocidadMediaKmh || 0).toFixed(1).replace('.', ',')} km/h`
-      : calc?.ritmoSegKm
-        ? `${Math.floor(calc.ritmoSegKm / 60)}:${String(Math.round(calc.ritmoSegKm % 60)).padStart(2, '0')} min/km`
-        : '— min/km'
+  // R2 · Ritmo Y velocidad, actual y media, ambos tipos (dominio puro).
+  const metricas = calc
+    ? metricasEnVivo({
+        segs: calc.segs,
+        distanciaMedidaM: calc.distanciaMedidaM,
+        tiempoMovimientoSeg: calc.tiempoMovimientoSeg,
+        enPausa: sesion?.estado === 'pausada',
+        ahoraMs: Date.now(),
+        desfaseMs: sesion?.desfaseMs || 0
+      })
+    : null
   const tiempo = calc
     ? `${Math.floor(calc.tiempoTotalSeg / 3600)}:${String(Math.floor((calc.tiempoTotalSeg % 3600) / 60)).padStart(2, '0')}:${String(Math.round(calc.tiempoTotalSeg % 60)).padStart(2, '0')}`
     : '0:00:00'
   const terminar = async () => {
-    const r = await actuar(() => motor.finalizar(), 'Actividad guardada.')
-    if (r && r.ok !== false) setResumen({tipo: sesion.tipo, km, tiempo, ritmo})
+    const armarFoto = c => {
+      const m = metricasEnVivo({
+        segs: c.segs,
+        distanciaMedidaM: c.distanciaMedidaM,
+        tiempoMovimientoSeg: c.tiempoMovimientoSeg,
+        enPausa: true
+      })
+      return {
+        tipo: sesion.tipo,
+        id: sesion.id,
+        km: (c.distanciaMedidaM / 1000).toFixed(2).replace('.', ','),
+        tiempo: `${Math.floor(c.tiempoTotalSeg / 3600)}:${String(Math.floor((c.tiempoTotalSeg % 3600) / 60)).padStart(2, '0')}:${String(Math.round(c.tiempoTotalSeg % 60)).padStart(2, '0')}`,
+        segs: c.segs,
+        ritmoMedioSegKm: m.ritmoMedioSegKm,
+        ritmoMedio: formatoRitmoVivo(m.ritmoMedioSegKm),
+        velocidadMedia: formatoVelocidadViva(m.velocidadMediaKmh)
+      }
+    }
+    // R4 · Foto del momento de terminar, antes de refrescar: al refrescar la
+    // sesión se limpia y se perderían segs y métricas del resumen.
+    const fotoPrevia = sesion && calc ? armarFoto(calc) : null
+    try {
+      const r = await actuar(() => motor.finalizar(), 'Actividad guardada.', {mantenerOcupado: true})
+      if (r && r.ok !== false && fotoPrevia) {
+        // I5 · Si el guardado dejó su calc, la foto sale de ese (incluye los
+        // puntos que entraron entre el último refresco y el fin); si no, la previa.
+        const guardado = ultimoGuardadoRef.current?.id === fotoPrevia.id ? ultimoGuardadoRef.current : null
+        const foto = guardado ? armarFoto(guardado.calc) : fotoPrevia
+        // M1 · Booleano explícito: sin ruta en el historial no se dice «primera salida».
+        // M3 (agy 8,5) · Recuperación tras clear/cierre: si en esta llamada no
+        // se guardó (guardado null porque el guardado fue en una sesión
+        // anterior de la app), la verdad está en el historial: si la ruta con
+        // este id ya está, entró. Se resuelve abajo con los agregados.
+        let rutaGuardada = !!guardado?.rutaGuardada
+        // Comparación contra el promedio del mismo tipo con agregados sin
+        // puntos (data/rutas.js), excluyendo la recién guardada por id. Si la
+        // lectura falla, el resumen no se pierde: aviso leve y listo.
+        let comparacion = null,
+          comparacionError = ''
+        try {
+          const agregados = await agregadosComparacionRuta(foto.tipo)
+          if (!guardado) rutaGuardada = agregados.some(a => a.id === foto.id)
+          comparacion = compararSalida({
+            tipo: foto.tipo,
+            ritmoMedioSegKm: foto.ritmoMedioSegKm,
+            rutas: agregados,
+            excluirId: foto.id
+          })
+        } catch {
+          comparacionError = 'No se pudo leer el historial para comparar; el resumen quedó igual.'
+        }
+        setResumen({...foto, rutaGuardada, comparacion, comparacionError})
+      }
+    } finally {
+      setOcupado(false)
+    }
   }
   const cambiarFlag = v => {
     if (abierta) return // el flag nunca cambia durante una grabación
@@ -220,9 +528,23 @@ export default function MotorGps() {
         </div>
       )}
       {resumen && !abierta && (
-        <div className="gps-hoja" role="status">
-          <b>Resumen · {resumen.tipo === 'bicicleta' ? 'Bicicleta' : 'Caminata'}</b>
-          <span>{resumen.km} km · {resumen.tiempo} · {resumen.ritmo}</span>
+        <div className="gps-hoja" role="region" aria-label="Resumen de la salida">
+          <b role="status">Resumen · {resumen.tipo === 'bicicleta' ? 'Bicicleta' : 'Caminata'}</b>
+          <RutaVisual segs={resumen.segs} etiqueta="Ruta de la salida que acabás de terminar" />
+          <span>
+            {resumen.km} km · {resumen.tiempo}
+            {resumen.ritmoMedio ? ` · ritmo medio ${resumen.ritmoMedio}` : ''}
+            {resumen.velocidadMedia ? ` · velocidad media ${resumen.velocidadMedia}` : ''}
+          </span>
+          {resumen.comparacion ? (
+            <span>{resumen.comparacion.texto}</span>
+          ) : resumen.comparacionError ? (
+            <span className="mu">{resumen.comparacionError}</span>
+          ) : resumen.rutaGuardada && resumen.ritmoMedio ? (
+            <span className="mu">Primera salida de este tipo registrada: la próxima se compara contra esta.</span>
+          ) : !resumen.rutaGuardada ? (
+            <span className="mu">La actividad quedó guardada; esta salida no entró al historial de rutas.</span>
+          ) : null}
           <button type="button" className="pri" disabled={ocupado}
             onClick={() => { setResumen(null); actuar(() => motor.iniciar(resumen.tipo), 'Grabando de nuevo.') }}>
             Seguir grabando
@@ -255,9 +577,13 @@ export default function MotorGps() {
             <span className="mu">{sesion.estado}{recuperada?.pausaLarga ? ' · pausa larga' : ''}</span>
           </div>
           <div className="gps-dist" aria-label={`Distancia ${km} kilómetros`}>{km} <small>km</small></div>
+          <RutaVisual segs={calc.segs} enVivo etiqueta="Ruta en vivo: el punto lleno es tu posición actual" />
           <div className="gps-fila">
-            <div><div className="gps-rotulo">Tiempo</div><div className="gps-dato">{tiempo}</div></div>
-            <div><div className="gps-rotulo">{sesion.tipo === 'bicicleta' ? 'Velocidad' : 'Ritmo'}</div><div className="gps-dato">{ritmo}</div></div>
+            <div className="gps-celda-ancha"><div className="gps-rotulo">Tiempo</div><div className="gps-dato">{tiempo}</div></div>
+            <div><div className="gps-rotulo">Ritmo actual</div><DatoVivo texto={formatoRitmoVivo(metricas.ritmoActualSegKm)} /></div>
+            <div><div className="gps-rotulo">Ritmo medio</div><DatoVivo texto={formatoRitmoVivo(metricas.ritmoMedioSegKm)} /></div>
+            <div><div className="gps-rotulo">Velocidad actual</div><DatoVivo texto={formatoVelocidadViva(metricas.velocidadActualKmh)} /></div>
+            <div><div className="gps-rotulo">Velocidad media</div><DatoVivo texto={formatoVelocidadViva(metricas.velocidadMediaKmh)} /></div>
           </div>
           <p className={honesta.punteado ? 'gps-punteado' : 'mu'} role="status">{honesta.texto} {senal.texto}</p>
           {ctl.pausar && (
@@ -274,10 +600,11 @@ export default function MotorGps() {
           )}
           {ctl.terminar && (
             <>
-              <button type="button" className="pri gps-terminar" disabled={ocupado || !puedeGuardarGps(calc.distanciaMedidaM)}
-                aria-describedby={!puedeGuardarGps(calc.distanciaMedidaM) ? 'gps-cero' : undefined} onClick={terminar}>
-                Terminar y guardar
-              </button>
+              <BotonTerminarHold
+                disabled={ocupado || !puedeGuardarGps(calc.distanciaMedidaM)}
+                extraDescribedBy={!puedeGuardarGps(calc.distanciaMedidaM) ? 'gps-cero' : undefined}
+                onTerminar={terminar}
+              />
               {!puedeGuardarGps(calc.distanciaMedidaM) && (
                 <p id="gps-cero" className="mu">Todavía marca 0,00 km: no hay distancia para guardar. Seguí un poco o descartá.</p>
               )}

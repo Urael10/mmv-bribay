@@ -154,10 +154,10 @@ test('reglas fijas y documentación: Dexie v12, appId y esquema intactos, sin de
   assert.match(leer('capacitor.config.ts'), /androidScheme: 'https'/)
   const pkg = JSON.parse(leer('package.json')),
     lock = JSON.parse(leer('package-lock.json'))
-  assert.equal(pkg.version, '0.54.0')
-  assert.equal(pkg.entrega, '53')
-  assert.equal(lock.version, '0.54.0')
-  assert.equal(lock.packages[''].version, '0.54.0')
+  assert.equal(pkg.version, '0.56.0')
+  assert.equal(pkg.entrega, '55')
+  assert.equal(lock.version, '0.56.0')
+  assert.equal(lock.packages[''].version, '0.56.0')
   assert.deepEqual(Object.keys(pkg.dependencies), [
     '@capacitor/android', '@capacitor/app', '@capacitor/core', '@capacitor/filesystem', '@capacitor/haptics',
     '@capacitor/local-notifications', '@capacitor/share', '@capgo/background-geolocation', 'barcode-detector', 'dexie', 'react', 'react-dom'

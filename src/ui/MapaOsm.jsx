@@ -6,8 +6,13 @@ import {vistaMapa, ATRIBUCION, MAPA_CFG} from '../domain/mapa'
 
 export default function MapaOsm({segs, ancho = 320, alto = 220, etiqueta = 'Trazo sobre el mapa'}) {
   const v = useMemo(() => vistaMapa(segs, {ancho, alto}), [segs, ancho, alto])
-  const [fallas, setFallas] = useState(0)
+  // I1 · Fallas por conjunto de teselas: al cambiar el conjunto (la ruta crece
+  // y cambia el encuadre) el conteo arranca de cero; las de un conjunto viejo
+  // no pueden declarar caído el mapa nuevo. Se cuentan teselas distintas.
+  const [fallas, setFallas] = useState({conjunto: '', claves: new Set()})
   if (!v) return null
+  const conjunto = v.teselas.map(s => `${s.z}/${s.x}/${s.y}`).join('|')
+  const nFallas = fallas.conjunto === conjunto ? fallas.claves.size : 0
   const t = MAPA_CFG.tile
   const pct = (n, base) => `${(n / base) * 100}%`
   return (
@@ -20,7 +25,7 @@ export default function MapaOsm({segs, ancho = 320, alto = 220, etiqueta = 'Traz
       >
         {v.teselas.map(s => (
           <img
-            key={`${s.z}/${s.x}/${s.y}/${s.left}`}
+            key={`${s.z}/${s.x}/${s.y}`} // sin left: al crecer la ruta la tesela se mueve, no se remonta ni se vuelve a pedir
             className="mapa-tesela"
             src={s.url}
             alt=""
@@ -32,7 +37,13 @@ export default function MapaOsm({segs, ancho = 320, alto = 220, etiqueta = 'Traz
               width: pct(t, ancho),
               height: pct(t, alto)
             }}
-            onError={() => setFallas(n => n + 1)}
+            onError={() =>
+              setFallas(f => {
+                const claves = f.conjunto === conjunto ? new Set(f.claves) : new Set()
+                claves.add(`${s.z}/${s.x}/${s.y}`)
+                return {conjunto, claves}
+              })
+            }
           />
         ))}
         <svg className="mapa-trazo" viewBox={v.viewBox} aria-hidden="true">
@@ -50,7 +61,7 @@ export default function MapaOsm({segs, ancho = 320, alto = 220, etiqueta = 'Traz
         <a href={ATRIBUCION.url} target="_blank" rel="noopener noreferrer">
           {ATRIBUCION.texto}
         </a>
-        {fallas >= v.teselas.length && v.teselas.length > 0
+        {nFallas >= v.teselas.length && v.teselas.length > 0
           ? ' · No se pudo cargar el mapa (¿sin conexión?). El trazo de arriba no depende de él.'
           : ''}
       </small>

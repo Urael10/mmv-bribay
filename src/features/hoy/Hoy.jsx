@@ -46,6 +46,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
   const [h, setH] = useState({fecha: hoy(), agua: 0, sueno: '', calidad: null}),
     [otro, setOtro] = useState(''),
     [videos, setVideos] = useState([]),
+    [entrenoHoy, setEntrenoHoy] = useState(false),
     [ckAb, setCkAb] = useState(false),
     [aguaAb, setAguaAb] = useState(false),
     [suAb, setSuAb] = useState(false),
@@ -80,7 +81,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
       .where('fecha')
       .aboveOrEqual(sumaDias(hoy(), -13))
       .toArray()
-      .then(a => setVideos(videosPendientes(a, hoy())))
+      .then(a => { setVideos(videosPendientes(a, hoy())); setEntrenoHoy(a.some(x => x.fecha === hoy())) })
   }, [])
   // «Preparación» sin datos y la fila de Sueño del panel piden el check-in: se abre, se trae a la vista el bloque pedido
   // (el check-in entero o el registro de sueño) y se enfoca, sin animación con «reducir movimiento».
@@ -223,6 +224,39 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
       {cta.avisoVideos && (
         <small className="mu hoy-nota"><Icono n="video" tam={16} className="en-texto" /> Videos sin marcar como grabados (14 días): {videos.length}</small>
       )}
+      <section aria-label="Pendientes y hechos de hoy">
+        <h3>{entrenoHoy || ckHecho ? 'Pendientes y hechos' : 'Pendientes'}</h3>
+        <div className="p95-filas">
+          <button type="button" className="p95-fila" onClick={onEmpezar}>
+            <Icono n="camara" tam={20} />
+            <span className="p95-fila-txt">
+              <b>Foto de la pizarra</b>
+              <small>{entrenoHoy ? 'Hecho · ya guardaste el entreno de hoy' : enCurso ? 'En curso · sesión sin terminar' : 'Pendiente · paso a paso sin tipear, o repetí la última'}</small>
+            </span>
+            <Icono n="chevron-der" tam={18} />
+          </button>
+          <button
+            type="button"
+            className="p95-fila"
+            onClick={() => { setSuAb(true); setPedir(p => ({id: 'hoy-sueno', n: p.n + 1})) }}
+          >
+            <Icono n="reloj" tam={20} />
+            <span className="p95-fila-txt">
+              <b>Alarma para dormir</b>
+              <small>{+h.sueno > 0 ? `Hecho · ${String(h.sueno).replace('.', ',')} h registradas` : 'Pendiente · dormí con alarma y se anota solo'}</small>
+            </span>
+            <Icono n="chevron-der" tam={18} />
+          </button>
+          <button type="button" className="p95-fila" onClick={() => abrirCk('hoy-checkin')}>
+            <Icono n="check" tam={20} />
+            <span className="p95-fila-txt">
+              <b>Check-in de hoy</b>
+              <small>{ckHecho === undefined ? 'Leyendo…' : ckHecho ? 'Hecho' : 'Pendiente · 20 s'}</small>
+            </span>
+            <Icono n="chevron-der" tam={18} />
+          </button>
+        </div>
+      </section>
       <Preparacion
         h={h}
         onCheckin={() => abrirCk('hoy-checkin')}

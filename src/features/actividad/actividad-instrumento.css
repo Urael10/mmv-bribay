@@ -4,12 +4,15 @@
 .gps-inst .gps-dist { font-family: var(--font-data); font-size: 56px; line-height: 1; font-weight: 700; }
 .gps-inst .gps-dist small { font-size: 20px; color: var(--tx-2); }
 .gps-inst .gps-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.gps-inst .gps-dato { font-family: var(--font-data); font-size: 32px; font-weight: 700; }
+.gps-inst .gps-dato { font-family: var(--font-data); font-weight: 700; } /* tamaño: clamp I6 abajo */
 .gps-inst .gps-rotulo { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--tx-2); }
 .gps-inst .gps-punteado { border-top: 3px dashed var(--warn); padding-top: 8px; }
-.gps-inst .gps-pausar, .gps-inst .gps-terminar { width: 100%; min-height: 56px; font-size: 18px; }
-.gps-inst .gps-hoja { border: 1px solid var(--bd); border-radius: var(--r-card, 10px); padding: 16px; display: grid; gap: 10px; }
-.gps-inst .gps-hoja button { min-height: 48px; width: 100%; }
+/* M2 (agy 8,5) · Hoja/pausar/terminar estructurales sin .gps-inst: con el
+   flag Instrumento apagado la hoja de recuperación y los botones igual
+   tienen que verse y tocarse; lo premium sigue bajo .hoy .gps-inst. */
+.gps-pausar, .gps-terminar { width: 100%; min-height: 56px; font-size: 18px; }
+.gps-hoja { border: 1px solid var(--bd); border-radius: var(--r-card, 10px); padding: 16px; display: grid; gap: 10px; }
+.gps-hoja button { min-height: 48px; width: 100%; }
 /* Segundo pase premium: Actividad y cuerpo sin anillos ni formularios viejos. */
 .act-inst { display: grid; gap: 14px; }
 .act-inst .gps-rotulo, .pasos-inst .gps-rotulo { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--tx-2); font-weight: 700; }
@@ -28,3 +31,29 @@
 .act-tit { margin: 10px 0 0; font-size: 20px; letter-spacing: -.01em; }
 .act-inst input, .act-inst select { min-height: 52px; border-radius: 14px; font-size: 16px; }
 .act-inst details { border-top: 1px solid var(--ln); padding-top: 10px; }
+/* Ruta en vivo (0.55.0): trazo/mapa durante la grabación y en el resumen,
+   celdas ritmo/velocidad actual+media y terminar manteniendo apretado.
+   I3 · Estructural sin depender de .gps-inst: con el flag Instrumento
+   apagado la sección no lleva esa clase y el hold/ruta igual tienen que
+   funcionar; lo visual premium sigue en premium.css bajo .hoy .gps-inst. */
+.gps-ruta { display: grid; gap: 6px; min-width: 0; }
+.gps-ruta .trazo, .gps-ruta .mapa-caja { width: 100%; min-width: 0; }
+.gps-trazo { max-height: 220px; }
+/* M4 · El trazo en vivo no se redibuja animado en cada refresco. */
+.gps-trazo-vivo .trazo-linea { animation: none; }
+.gps-ruta-vacia { display: grid; place-items: center; min-height: 160px; padding: 16px; text-align: center; color: var(--tx-2); border: 1px dashed var(--bd); border-radius: var(--r-card, 10px); }
+.gps-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gps-fila > div { min-width: 0; }
+.gps-celda-ancha { grid-column: span 2; }
+/* I6/I1 (agy 8,5) · Clamp menor + unidad chica: a 320px da 15px y
+   «calculando» (10 caracteres mono) entra en media celda sin partirse. */
+.gps-dato { font-size: clamp(15px, 4.7vw, 25px); min-width: 0; overflow-wrap: break-word; }
+.gps-dato small { font-size: .55em; color: var(--tx-2); font-weight: 600; }
+.gps-hold { position: relative; overflow: hidden; width: 100%; min-height: 56px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.gps-hold-relleno { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--on-ac); opacity: .28; pointer-events: none; }
+.gps-hold-texto { position: relative; }
+.gps-terminar-alt { width: 100%; min-height: 48px; }
+.gps-confirmar { display: grid; gap: 10px; }
+.gps-confirmar-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gps-confirmar-acciones button { min-height: 52px; }
+@media (prefers-reduced-motion: reduce) { .gps-hold-relleno { transition: none; } }

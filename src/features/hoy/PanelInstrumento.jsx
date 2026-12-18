@@ -2,6 +2,10 @@ import {useState, useEffect} from 'react'
 import {liveQuery} from 'dexie'
 import {db, hoy, cfg} from '../../data/db'
 import {diaInstrumento, siguientePaso, META_LECTURA} from '../../domain/instrumento'
+import {
+  segmentosLectura, detalleSiguientePaso, cierreDelDia, ordenAccesosHoy, diasDesdeDatos, promedioLectura, textoPuntos
+} from '../../domain/propuesta95'
+import Interruptor from '../../ui/Interruptor'
 import {totales} from '../../domain/alimentos'
 import {ultima} from '../../domain/cuerpo'
 import {OBJETIVO_SUENO_H, duracionCorta} from '../../domain/sueno'
@@ -31,6 +35,8 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
     [metaPasos, setMetaPasos] = useState(null), // meta efectiva (configurada o promedio) solo para el festejo
     [pesoInfo, setPesoInfo] = useState(null), [deltaAyer, setDeltaAyer] = useState(null),
     [grabando, setGrabando] = useState(null), // tipo de la sesión GPS abierta (solo lectura)
+    [promedio, setPromedio] = useState(null), // lectura promedio de los 28 días previos con dato
+    [cierreOn, setCierreOn] = useState(() => cfg('cierre_dia') === '1'),
     [, setTick] = useState(0)
   useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 60000); return () => clearInterval(t) }, [])
   // Grabación en curso reactiva (misma lectura que AvisoGrabacion): al terminar
@@ -61,9 +67,13 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
       db.habitos.get(sumaDias(f, -1)),
       db.comidas.where('fecha').equals(sumaDias(f, -1)).toArray(),
       db.actividades.where('fecha').equals(sumaDias(f, -1)).toArray(),
-      db.sesiones.where('fecha').equals(sumaDias(f, -1)).toArray()
+      db.sesiones.where('fecha').equals(sumaDias(f, -1)).toArray(),
+      db.habitos.where('fecha').between(sumaDias(f, -28), sumaDias(f, -1), true, true).toArray(),
+      db.comidas.where('fecha').between(sumaDias(f, -28), sumaDias(f, -1), true, true).toArray(),
+      db.actividades.where('fecha').between(sumaDias(f, -28), sumaDias(f, -1), true, true).toArray(),
+      db.sesiones.where('fecha').between(sumaDias(f, -28), sumaDias(f, -1), true, true).toArray()
       ])
-      .then(([h, comidas, actividades, sesiones, medidas, habitos, hAyer, comidasAyer, actividadesAyer, sesionesAyer]) => {
+      .then(([h, comidas, actividades, sesiones, medidas, habitos, hAyer, comidasAyer, actividadesAyer, sesionesAyer, habPrev, comPrev, actPrev, sesPrev]) => {
         clearTimeout(tarde)
         if (!vigente) return
         setSinDato(false)
@@ -101,6 +111,15 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
         const hayAyer = !!(hAyer?.pasos || hAyer?.agua || hAyer?.sueno || hAyer?.descansoEntreno ||
           comidasAyer.length || actividadesAyer.length || sesionesAyer.length)
         setDeltaAyer(hayAyer ? ayer.lectura : null)
+        // Ayer y promedio salen de la misma serie recalculada con las metas
+        // actuales: el delta no mezcla dos criterios.
+        const previos = diasDesdeDatos({
+          desde: sumaDias(f, -28), hasta: sumaDias(f, -1),
+          habitos: habPrev, comidas: comPrev, actividades: actPrev, sesiones: sesPrev, metas: metasDia
+        })
+        setPromedio(promedioLectura(previos, f))
+        const ayerSerie = previos.find(d => d.fecha === sumaDias(f, -1))
+        if (ayerSerie?.hayRegistro && ayerSerie.lectura !== null) setDeltaAyer(ayerSerie.lectura)
         setDia(
           diaInstrumento({
             fecha: f,
@@ -172,17 +191,24 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
         <span className="inst-de mono">/100</span>
         <span className="inst-meta">Meta del día<b className="mono">{META_LECTURA}</b></span>
       </div>
-      <CanalSegmentado total={20} hechos={Math.round((dia.lectura || 0) / 5)}
-        etiqueta={`Lectura ${dia.lectura ?? 0} de 100; cada segmento vale 5 puntos`} />
+      <CanalSegmentado total={20} hechos={segmentosLectura(dia.lectura || 0).llenos}
+        parcial={segmentosLectura(dia.lectura || 0).parcial} metaEn={17}
+        etiqueta={`Lectura ${dia.lectura ?? 0} de 100; cada segmento vale 5 puntos y la meta ${META_LECTURA} está en el borde del segmento 17`} />
       <div className="inst-meta-row">
         <span>{sinDatos ? 'Sin datos de hoy' : 'Promedio de tus canales'}</span>
-        <span>{sobreMeta === null ? '' : sobreMeta >= 0 ? `${sobreMeta} puntos sobre la meta` : `${-sobreMeta} puntos bajo la meta`}</span>
+        <span>{sobreMeta === null ? '' : sobreMeta === 0 ? 'En la meta' : sobreMeta > 0 ? `${textoPuntos(sobreMeta)} sobre la meta` : `${textoPuntos(-sobreMeta)} bajo la meta`}</span>
       </div>
       {delta !== null && (
-        <div className="inst-delta">{delta >= 0 ? '▲' : '▼'} {Math.abs(delta)} puntos {delta >= 0 ? 'arriba' : 'abajo'} de ayer</div>
+        <div className="inst-delta">{delta === 0 ? 'Igual que ayer' : `${delta > 0 ? '▲' : '▼'} ${textoPuntos(Math.abs(delta))} ${delta > 0 ? 'arriba' : 'abajo'} de ayer`}</div>
+      )}
+      {promedio !== null && dia.lectura !== null && (
+        <div className="inst-delta">
+          {dia.lectura - promedio.valor >= 0 ? '+' : ''}{dia.lectura - promedio.valor} vs tu promedio{' '}
+          {promedio.valor} ({promedio.dias} días previos)
+        </div>
       )}
       <div className="inst-meta-row">
-        <span>Cada segmento = 5 puntos</span>
+        <span>Cada segmento = 5 puntos · borde del 17 = meta {META_LECTURA}</span>
         <span>El peso no puntúa</span>
       </div>
     </section>
@@ -192,6 +218,9 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
         <p className="inst-paso inst-paso-reserva" aria-hidden="true" />
       ) : (
         <p className="inst-paso-t">{tituloPaso}</p>
+      )}
+      {!reservando && detalleSiguientePaso(dia) && paso.canal !== 'checkin' && (
+        <p className="p95-paso-cuenta">{detalleSiguientePaso(dia).texto}</p>
       )}
       {!reservando && paso.canal === 'checkin' && onCheckin && (
         <button type="button" className="inst-paso-btn" onClick={onCheckin}>Hacer el check-in</button>
@@ -203,12 +232,21 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
     <div className="inst-quickwrap">
       <div className="inst-quicklbl">Salir ahora · primero ves la pantalla, graba solo «Empezar»</div>
       <div className="inst-accesos">
-        <button type="button" className={'inst-acceso main' + (grabando === 'caminata' ? ' rec' : '')} onClick={onActividad}>
-          <Icono n="caminata" tam={26} /> {grabando === 'caminata' ? 'Volver a la caminata' : 'Caminata'}
-        </button>
-        <button type="button" className={'inst-acceso sec' + (grabando === 'bicicleta' ? ' rec' : '')} onClick={onActividad}>
-          <Icono n="bicicleta" tam={26} /> {grabando === 'bicicleta' ? 'Volver a la bicicleta' : 'Bicicleta'}
-        </button>
+        {ordenAccesosHoy(cfg('orden_hoy')).map((tipo, i) => (
+          <button
+            key={tipo}
+            type="button"
+            className={'inst-acceso ' + (i === 0 ? 'main' : 'sec') + (grabando === tipo ? ' rec' : '')}
+            onClick={onActividad}
+          >
+            <Icono n={tipo} tam={26} />{' '}
+            {grabando === tipo
+              ? `Volver a la ${tipo}`
+              : tipo === 'caminata'
+                ? 'Caminata'
+                : 'Bicicleta'}
+          </button>
+        ))}
       </div>
     </div>
     <div className="inst-filas" aria-label="Tus canales de hoy">
@@ -232,7 +270,7 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
             className={'inst-fila' + (k === 'actividad' && popPasos ? ' pop' : '')}
             key={k}
             onClick={acciones[k]}
-            aria-label={`${nombre}: ${valor(c)}, ${c.puntos} puntos`}
+            aria-label={`${nombre}: ${valor(c)}, ${textoPuntos(c.puntos)}`}
             {...(k === 'agua' ? {'aria-expanded': !!aguaAbierta, ...(aguaAbierta ? {'aria-controls': 'hoy-agua'} : {})} : {})}
           >
             <span className="inst-fila-top">
@@ -263,6 +301,40 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
         ? 'Registrado hoy. No entra en la lectura del día.'
         : `${pesoInfo?.ultimo ? `Último registro: ${String(pesoInfo.ultimo).replace('.', ',')} kg. ` : ''}No entra en la lectura del día.`}</span>
     </button>
+    <section className="inst" aria-label="Cierre del día">
+      <div className="p95-fila" style={{cursor: 'default'}}>
+        <span className="p95-fila-txt">
+          <b>Cierre del día <span className="p95-tag">NUEVO</span></b>
+          <small>
+            {cierreOn
+              ? cierreDelDia(dia, {hora: ahora.getHours() + ahora.getMinutes() / 60, activado: true}).visible
+                ? cierreDelDia(dia, {hora: ahora.getHours() + ahora.getMinutes() / 60, activado: true}).frase +
+                  ' ' +
+                  cierreDelDia(dia, {hora: ahora.getHours() + ahora.getMinutes() / 60, activado: true}).pasoManana
+                : 'Activado · a las 21:00, tu día en una frase y el paso de mañana.'
+              : 'Apagado · a las 21:00, tu día en una frase y el paso de mañana.'}
+          </small>
+        </span>
+        <Interruptor
+          activado={cierreOn}
+          etiqueta="Cierre del día a las 21:00"
+          onCambio={v => {
+            setCierreOn(v)
+            try { localStorage.setItem('mv_cierre_dia', v ? '1' : '0') } catch {}
+          }}
+        />
+      </div>
+      {(() => {
+        try {
+          const g = JSON.parse(localStorage.getItem('mv_paso_manana') || 'null')
+          return g?.fecha === hoy() && g.texto ? (
+            <p className="p95-paso-cuenta">Paso de hoy guardado ayer: {g.texto}</p>
+          ) : null
+        } catch {
+          return null
+        }
+      })()}
+    </section>
     </>
   )
 }

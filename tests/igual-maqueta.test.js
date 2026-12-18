@@ -1,4 +1,4 @@
-// Igual a la maqueta Instrumento (v0.54.0 · entrega 53): Hoy y Actividad con
+// Igual a la maqueta Instrumento (v0.54.0 · entrega 53; versión vigente 0.56.0 entrega 55): Hoy y Actividad con
 // los valores exactos de la maqueta aprobada. Solo presentación: la lógica A′
 // (siguiente paso, slot, estados lento/fallo) no cambia.
 import test from 'node:test'
@@ -30,9 +30,9 @@ test('siguiente paso en tarjeta con botón lima; Caminata lima 64px con ícono',
   assert.match(panel, /inst-paso-card/)
   assert.match(panel, /inst-paso-btn/)
   assert.match(css, /\.hoy \.inst-paso-btn \{[^}]*min-height: 56px[^}]*background: var\(--mq-lime\)/s)
-  assert.match(panel, /inst-acceso main/)
-  assert.match(panel, /Icono n="caminata"/)
-  assert.match(panel, /Icono n="bicicleta"/)
+  // Propuesta 9,5: el orden Caminata/Bicicleta es personalizable; el primero va lima (main).
+  assert.match(panel, /ordenAccesosHoy\(cfg\('orden_hoy'\)\)/)
+  assert.match(panel, /inst-acceso ' \+ \(i === 0 \? 'main' : 'sec'\)/)
   assert.match(css, /\.hoy \.inst-acceso \{[^}]*min-height: 64px/s)
   assert.match(css, /\.hoy \.inst-acceso\.main \{ background: var\(--mq-lime\)/)
 })
@@ -70,12 +70,12 @@ test('Actividad mismo sistema: botones 64px sin glow, pasos hero 62px', () => {
   assert.match(css, /\.hoy \.pasos-inst \.pasos-n \{ font-size: 62px/)
 })
 
-test('lógica A′ intacta y versión 0.54.0 entrega 53', () => {
+test('lógica A′ intacta y versión 0.56.0 entrega 55', () => {
   assert.match(hoy, /ctaEntreno\(\{enCurso: enCursoSlot/)
   assert.match(panel, /setTimeout\(\(\) => \{ if \(vigente\) setSinDato\(true\) \}, 3000\)/)
   const pkg = JSON.parse(leer('package.json'))
-  assert.equal(pkg.version, '0.54.0')
-  assert.equal(pkg.entrega, '53')
+  assert.equal(pkg.version, '0.56.0')
+  assert.equal(pkg.entrega, '55')
 })
 
 // Auditoría ciega Antigravity 6,5/10 sobre este diff: B1-B4, I1-I4, M1-M4.
@@ -96,7 +96,7 @@ test('B2: bloques grandes al inicio con scroll-margin, chicos centrados', () => 
 })
 
 test('B3: dato GPS adaptativo y distancia con clamp a 380px', () => {
-  assert.match(css, /\.gps-dato \{ font-size: clamp\(20px, 5\.8vw, 29px\);[^}]*min-width: 0; overflow-wrap: anywhere;/)
+  assert.match(css, /\.gps-dato \{ font-size: clamp\(15px, 4\.7vw, 25px\);[^}]*min-width: 0; overflow-wrap: break-word;/) // I6/I1 clamp: calculando entra a 320px
   assert.match(css, /\.gps-fila > div \{[^}]*min-width: 0; \}/)
   assert.match(css, /@media \(max-width: 380px\) \{[\s\S]*?\.gps-dist \{ font-size: clamp\(44px, 14vw, 62px\); \}/)
 })
@@ -126,7 +126,7 @@ test('M1-M4: botón actividad, aria peso dinámico, fila flex, canal decorativo'
   assert.doesNotMatch(panel, /aria-label="Peso: abrir/)
   assert.match(css, /\.inst-fila-txt \{ display: block; flex: 1; min-width: 0; \}/)
   assert.match(panel, /<CanalSegmentado total=\{total\} hechos=\{hechos\} decorativo \/>/)
-  assert.match(canal, /if \(decorativo\) return <span className="canal" aria-hidden="true">/)
+  assert.match(canal, /if \(decorativo\) return <span className=\{clase\} aria-hidden="true">/)
   assert.match(canal, /role="progressbar"/) // otros usos intactos
   assert.match(panel, /aguaAbierta \? \{'aria-controls': 'hoy-agua'\} : \{\}/)
 })

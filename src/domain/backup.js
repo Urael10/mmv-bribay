@@ -17,7 +17,12 @@ export const AJUSTES = [
   'metapasos',
   'alarmasueno',
   'ruta_ocultar',
-  'tema' // M5: tema claro/oscuro Instrumento
+  'tema', // M5: tema claro/oscuro Instrumento
+  'cierre_dia', // propuesta 9,5: cierre del día 21:00
+  'orden_hoy', // propuesta 9,5: acceso GPS primero en Hoy
+  'descanso_emom', // propuesta 9,5: descanso EMOM adaptable
+  'porcion_aprende', // propuesta 9,5: porción habitual del historial
+  'paso_manana' // propuesta 9,5: paso guardado para mañana (JSON fecha+texto)
 ]
 
 export const diasDesde = (iso, ahora = Date.now()) => {

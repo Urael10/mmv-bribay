@@ -31,13 +31,24 @@ export default function App() {
     [oculto, setOculto] = useState(false),
     [subProgreso, setSubProgreso] = useState(undefined),
     [pedido, setPedido] = useState({accion: null, n: 0}), // qué abrir en Hoy al tocar un aviso (sube con cada toque)
-    [aAjustes, setAAjustes] = useState(null) // qué mostrar en Ajustes al tocar un aviso («backup»)
+    [aAjustes, setAAjustes] = useState(null), // qué mostrar en Ajustes al tocar un aviso («backup»)
+    [enLinea, setEnLinea] = useState(() => navigator.onLine !== false)
   useEffect(() => {
     buscarActualizacion().then(r => r?.nueva && setNueva(true))
   }, [])
   // Entrega 28: las pantallas pesadas se bajan aparte; unos segundos después de abrir se precargan
   // en segundo plano para que anden sin conexión (ver src/ui/pantallas.js).
   useEffect(() => precargarEnSegundoPlano(), [])
+  useEffect(() => {
+    const on = () => setEnLinea(true),
+      off = () => setEnLinea(false)
+    addEventListener('online', on)
+    addEventListener('offline', off)
+    return () => {
+      removeEventListener('online', on)
+      removeEventListener('offline', off)
+    }
+  }, [])
   // `sub`: pestaña de Progreso a la que se quiere llegar (ej. «rutas» desde Hoy).
   const ir = (t, sub) => {
     if (t !== 'ajustes' && t !== 'priv') setPrevia(t)
@@ -152,6 +163,12 @@ export default function App() {
         </div>
       )}
       </div>
+      {!enLinea && (
+        <p className="p95-offline" role="status">
+          Sin conexión. Todo se guarda en tu teléfono y la app sigue andando; la IA, el mapa y la
+          búsqueda web esperan a que vuelva la red. El GPS sigue grabando.
+        </p>
+      )}
       <AvisoGrabacion onVolver={() => ir('hoy')} />
       {tab !== 'entreno' && <BarraReloj onAbrir={() => ir('entreno')} />}
       <main className={tab === 'hoy' || tab === 'entreno' || tab === 'comidas' || tab === 'progreso' ? 'plano' : undefined}>

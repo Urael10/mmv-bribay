@@ -15,6 +15,14 @@ const num = x => {
 }
 const clamp100 = x => Math.max(0, Math.min(100, Math.round(x)))
 const puntos = (valor, meta) => (meta > 0 ? clamp100((valor / meta) * 100) : 0)
+// Única cuenta de la lectura desde canales: la usan el día y cualquier
+// recálculo (efecto del siguiente paso), sin aproximaciones paralelas.
+export function lecturaDesdeCanales(canales) {
+  const incluidos = Object.values(canales || {}).filter(Boolean)
+  return incluidos.length
+    ? Math.round(incluidos.reduce((sum, c) => sum + c.puntos, 0) / incluidos.length)
+    : null
+}
 
 // Macros derivados de la meta calórica (30/40/30): nunca valores fijos en el código de pantalla.
 export function macrosDeMeta(kcalMeta) {
@@ -65,10 +73,7 @@ export function diaInstrumento(d = {}) {
           puntos: puntos(num(d.seriesHechas), num(d.seriesTotales))
         }
   }
-  const incluidos = Object.values(canales).filter(Boolean)
-  const lectura = incluidos.length
-    ? Math.round(incluidos.reduce((s, c) => s + c.puntos, 0) / incluidos.length)
-    : null
+  const lectura = lecturaDesdeCanales(canales)
   return {
     fecha,
     vigente: true,

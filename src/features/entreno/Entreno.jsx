@@ -21,6 +21,12 @@ import {
 } from '../../services/reloj'
 import {Timer, BarraReloj} from './Timer'
 import EntrenoInstrumento, {DiaDescanso} from './EntrenoInstrumento'
+import Historial from './Historial'
+import Interruptor from '../../ui/Interruptor'
+import {
+  origenDesdeEntrada, origenValido, registrosDesdeSesion,
+  opcionesDudosa, corregirDudosa
+} from '../../domain/propuesta95'
 import {
   ultimaSesion,
   sesionDesdeUltima,
@@ -29,10 +35,8 @@ import {
   sesionDesdeRutina,
   fusionarRutina,
   rpeSugerido,
-  seriePesada,
   validarSeriePesada,
   bloqueConVideo,
-  llevaVideo,
   claveEjercicio,
   pideCargas,
   lecturaASesion,
@@ -232,7 +236,9 @@ export default function Entreno() {
     [ultimaEntrada] = useState(leerEntrada),
     [biblio, setBiblio] = useState(null),
     [bq, setBq] = useState(0),
-    [verTodo, setVerTodo] = useState(false)
+    [verTodo, setVerTodo] = useState(false),
+    [nombresBiblio, setNombresBiblio] = useState([]),
+    [emomAdaptable, setEmomAdaptable] = useState(() => cfg('descanso_emom') === '1')
   const cargarEntradas = async () => {
     setUlt(ultimaSesion(await db.sesiones.orderBy('fecha').reverse().limit(10).toArray()))
     setRutinas((await db.rutinas.toArray()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')))
@@ -240,6 +246,10 @@ export default function Entreno() {
   useEffect(() => {
     if (!s) cargarEntradas()
   }, [s === null])
+  useEffect(() => {
+    // Nombres de tu biblioteca para corregir una lectura dudosa sin tipear.
+    db.ejercicios.toArray().then(a => setNombresBiblio(a.map(e => e.nombre))).catch(() => {})
+  }, [s?.revisar])
   useEffect(() => {
     // miniatura de la foto para compararla con lo que leyó la IA (solo en memoria)
     if (!fx) return setFoto(null)
@@ -267,7 +277,7 @@ export default function Entreno() {
     setMsg('Leyendo pizarra…')
     try {
       const lectura = lecturaASesion(await escanear(x, setMsg))
-      save({...lectura, revisar: true})
+      save({...lectura, revisar: true, origen: 'foto'})
       recordarEntrada('pizarra')
       setMsg('')
     } catch (err) {
@@ -292,40 +302,18 @@ export default function Entreno() {
       }
     const bloques = podarBloquesVacios(s.bloques),
       fecha = hoy(),
-      sid = await db.sesiones.add({fecha, rpe, bloques, series: s.series || []}),
-      R = [],
-      E = []
-    bloques.forEach(b =>
-      (b.ejercicios || []).forEach((e, j) => {
-        const x = b.reg?.[j],
-          c = key(e)
-        const sp = seriePesada(x)
-        if (!x || !c || !(+x.kg || +x.reps || +x.repsL || +x.repsR || sp)) return
-        R.push({
-          fecha,
-          sesionId: sid,
-          clave: c,
-          nombre: e,
-          tipo: b.tipo,
-          kg: +x.kg || 0,
-          reps: +x.reps || 0,
-          repsL: +x.repsL || 0,
-          repsR: +x.repsR || 0,
-          uni: !!x.uni,
-          rondas: +b.rondas || 0,
-          extra: +b.extra || 0,
-          minOk: +b.minOk || 0,
-          tiempo: +b.tiempo || 0,
-          ...(sp ? {pkg: sp.kg, preps: sp.reps} : {}),
-          ...(+b.rpe >= 1 && +b.rpe <= 10 ? {rpeBloque: +b.rpe} : {}),
-          ...(llevaVideo(e) && b.video ? {video: true} : {})
-        })
-        E.push({clave: c, nombre: e, uni: !!x.uni})
-      })
-    )
-    await db.registros.bulkAdd(R)
-    const pv = await db.ejercicios.bulkGet(E.map(e => e.clave))
-    await db.ejercicios.bulkPut(E.map((e, i) => ({...pv[i], ...e})))
+      sesionNueva = {fecha, rpe, bloques, series: s.series || [], origen: origenValido(s.origen) || 'manual'}
+    const sid = await db.transaction('rw', db.sesiones, db.registros, db.ejercicios, async () => {
+      const id = await db.sesiones.add(sesionNueva),
+        R = registrosDesdeSesion(sesionNueva, id),
+        E = R.map(r => ({clave: r.clave, nombre: r.nombre, uni: r.uni}))
+      if (R.length) await db.registros.bulkAdd(R)
+      if (E.length) {
+        const pv = await db.ejercicios.bulkGet(E.map(e => e.clave))
+        await db.ejercicios.bulkPut(E.map((e, i) => ({...pv[i], ...e})))
+      }
+      return id
+    })
     await registrarNombres(bloques) // los ejercicios sin carga (movilidad, warm up…) también entran a la biblioteca
     const todos = await db.registros.toArray(),
       M = marcarPorContexto(todos),
@@ -353,7 +341,7 @@ export default function Entreno() {
   }
   const lanzar = (b, i) => {
     if (activo && !confirm('Ya hay un temporizador activo. ¿Reemplazarlo?')) return
-    iniciarReloj(b, i)
+    iniciarReloj(b, i, {adaptable: emomAdaptable})
     setMini(false)
   }
   if (activo && !mini) return <Timer onCerrar={cerrarTimer} onMinimizar={() => setMini(true)} />
@@ -376,8 +364,8 @@ export default function Entreno() {
     setMsg('')
     setBq(0)
     setVerTodo(false)
-    if (origen) recordarEntrada(origen)
-    save(n)
+    if (origen) recordarEntrada(origen === 'repetir' ? 'ultima' : origen)
+    save({...n, origen: origenDesdeEntrada(origen)})
   }
   if (!s) {
     const secciones = {
@@ -478,7 +466,33 @@ export default function Entreno() {
     return (
       <>
         <DiaDescanso />
+        {msg.startsWith('Leyendo') && (
+          <section aria-live="polite">
+            <small className="tag">Foto de la pizarra · paso 3 de 5</small>
+            <div className="p95-pasos" aria-hidden="true">
+              {[1, 2, 3, 4, 5].map(n => <i key={n} className={n <= 3 ? 'on' : ''} />)}
+            </div>
+            <p style={{margin: 0}}>{msg} Detecto bloques, minutos y ejercicios; después revisás sin tipear.</p>
+          </section>
+        )}
         {ordenEntrada(ultimaEntrada).map(k => secciones[k])}
+        <section aria-label="Descanso EMOM que se adapta">
+          <div className="p95-fila" style={{cursor: 'default'}}>
+            <span className="p95-fila-txt">
+              <b>Descanso EMOM que se adapta <span className="p95-tag">NUEVO</span></b>
+              <small>{emomAdaptable ? 'Activado: si se cierra el minuto sin marcar la serie, el reloj te espera sin perderla.' : 'Apagado: el EMOM pasa de serie al cerrar el minuto, como siempre.'}</small>
+            </span>
+            <Interruptor
+              activado={emomAdaptable}
+              etiqueta="Descanso EMOM que se adapta"
+              onCambio={v => {
+                setEmomAdaptable(v)
+                try { localStorage.setItem('mv_descanso_emom', v ? '1' : '0') } catch {}
+              }}
+            />
+          </div>
+        </section>
+        <Historial onRepetir={sesion => empezar(sesionDesdeUltima(sesion), 'repetir')} onCambio={() => { try { setS(JSON.parse(localStorage.getItem('mv_sesion') || 'null')) } catch {} }} />
         <section>
           <button className="enlace" style={{width: '100%'}} onClick={() => setBiblio({modo: 'gestion'})}>
             <span className="btn-l">
@@ -494,6 +508,10 @@ export default function Entreno() {
     const R = revisionLectura(s.bloques)
     return (
       <section>
+        <small className="tag">Foto de la pizarra · paso 4 de 5 · revisás sin tipear</small>
+        <div className="p95-pasos" aria-hidden="true">
+          {[1, 2, 3, 4, 5].map(n => <i key={n} className={n <= 4 ? 'on' : ''} />)}
+        </div>
         <h3>Revisá lo que leí</h3>
         {foto && (
           <>
@@ -543,6 +561,34 @@ export default function Entreno() {
                 Sin ejercicios leídos.
               </small>
             )}
+            {b.ejercicios.map((e, j) =>
+              e.duda ? (
+                <div className="p95-duda" key={'duda-' + j}>
+                  <p>
+                    <Icono n="alerta" tam={16} className="en-texto" /> Lectura dudosa: «{e.texto}». Elegí con un
+                    toque, sin tipear:
+                  </p>
+                  <div className="row">
+                    <button type="button" onClick={() => save({...s, bloques: corregirDudosa(s.bloques, i, j, e.texto)})}>
+                      Está bien así: {e.texto}
+                    </button>
+                    {opcionesDudosa(e.texto, nombresBiblio).map(nombre => (
+                      <button
+                        type="button"
+                        className="ghost"
+                        key={nombre}
+                        onClick={() => save({...s, bloques: corregirDudosa(s.bloques, i, j, nombre)})}
+                      >
+                        Es «{nombre}»
+                      </button>
+                    ))}
+                    <button type="button" className="ghost" onClick={() => save({...s, bloques: corregirDudosa(s.bloques, i, j, null)})}>
+                      Quitar ejercicio
+                    </button>
+                  </div>
+                </div>
+              ) : null
+            )}
           </div>
         ))}
         {msg && (
@@ -559,7 +605,7 @@ export default function Entreno() {
               save({...sinRevisar(s), bloques: confirmarLectura(s.bloques)})
             }}
           >
-            <Icono n="check" tam={16} className="en-texto" /> Está bien, entrenar
+            <Icono n="check" tam={16} className="en-texto" /> Paso 5: guardar y empezar a entrenar
           </button>
         )}
         <div className="row">
