@@ -12,10 +12,10 @@
   "android:build": "npm run cap:sync && cd android && sh ./gradlew assembleDebug"
  },
  "dependencies": {
-  "@capacitor/android": "^8.6.0",
+  "@capacitor/android": "^8.7.1",
   "@capacitor/app": "^8.1.2",
   "@capacitor/core": "^8.6.0",
-  "@capacitor/filesystem": "^8.1.5",
+  "@capacitor/filesystem": "^8.1.6",
   "@capacitor/haptics": "^8.0.2",
   "@capacitor/local-notifications": "^8.3.1",
   "@capacitor/share": "^8.0.3",
@@ -26,7 +26,7 @@
   "react-dom": "^19.3.1"
  },
  "devDependencies": {
-  "@capacitor/cli": "^8.6.0",
+  "@capacitor/cli": "^8.7.1",
   "@vitejs/plugin-react": "^6.1.2",
   "fake-indexeddb": "^6.2.7",
   "typescript": "^7.0.2",
