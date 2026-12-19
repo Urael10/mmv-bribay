@@ -10,7 +10,8 @@ import {
   agruparPorMes,
   segsDeRuta,
   formatoDuracion,
-  formatoRitmo
+  formatoRitmo,
+  etiquetaRuta
 } from '../../domain/rutas'
 import {GPX_CFG, rutasAGpx, nombreArchivoGpx} from '../../domain/gpx'
 import {CLAVE_MAPA} from '../../domain/mapa'
@@ -91,7 +92,7 @@ function Detalle({ruta, onBorrar, onAviso}) {
       )}
       <div className="ruta-datos">
         <span>
-          <b>{kmTxt(ruta.distM)}</b> km
+          <b>{etiquetaRuta(ruta)}</b>
         </span>
         <span>
           <b>{formatoDuracion(ruta.seg)}</b> tiempo
@@ -332,7 +333,7 @@ export default function Rutas() {
                 <span className="ruta-txt">
                   <b>{TIPOS[r.tipo] || 'Actividad'}</b>
                   <small>
-                    {fechaCorta(r.fecha)} · {kmTxt(r.distM)} km · {formatoDuracion(r.seg)} ·{' '}
+                    {fechaCorta(r.fecha)} · {etiquetaRuta(r)} · {formatoDuracion(r.seg)} ·{' '}
                     {formatoRitmo(r.ritmo)} min/km
                   </small>
                 </span>

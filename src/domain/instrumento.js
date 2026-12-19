@@ -173,9 +173,15 @@ export function cabeceraComida({fecha, kcal, proteina, carbos, grasas, metaKcal,
 // Entreno y Sueño (M4): helpers puros del panel Instrumento.
 // Series individuales: cada serie anotada es un registro propio dentro de la
 // sesión en curso (se autoguarda con ella); salir y volver no las pierde.
+// Bloques sin cargas (espejo de SIN_CARGAS en entreno.js): no piden series,
+// así que el panel «Ejercicio actual» no los ofrece. Las series ya anotadas
+// de esos ejercicios se conservan en s.series; solo dejan de ofrecerse.
+const SIN_CARGAS_INST = ['movilidad', 'warmup', 'libre']
 export const ejerciciosSesion = s =>
   (s?.bloques || []).flatMap((b, bi) =>
-    (b.ejercicios || []).map((e, j) => ({bi, j, nombre: String(e).replace(/[*?]/g, '').trim()})).filter(x => x.nombre)
+    SIN_CARGAS_INST.includes(b?.tipo)
+      ? []
+      : (b.ejercicios || []).map((e, j) => ({bi, j, nombre: String(e).replace(/[*?]/g, '').trim()})).filter(x => x.nombre)
   )
 // Ejercicio actual: el primero sin series anotadas; si todos tienen, el último trabajado.
 export function ejercicioActual(s) {
@@ -269,8 +275,11 @@ export function controlesGps(estado) {
     descartar: estado === 'pausada'
   }
 }
-// Guardar deshabilitado en 0,00 km (menos de 5 m medidos redondea a 0,00).
-export const puedeGuardarGps = distM => num(distM) >= 5
+// Regla N1 (2026-12-19): se guarda si hubo duración y cualquier traza cruda,
+// aunque ningún punto sea apto y la medida sea 0. Sin umbral de metros:
+// perder el recorrido es peor que guardarlo marcado sin medición confiable.
+export const puedeGuardarGps = ({duracionSeg = 0, puntosCrudos = 0} = {}) =>
+  num(duracionSeg) > 0 && num(puntosCrudos) >= 1
 
 // GPS honesto: sin señal se dice, el tramo estimado va punteado y nunca se
 // promete completar la ruta ni se muestran coordenadas o rumbo.

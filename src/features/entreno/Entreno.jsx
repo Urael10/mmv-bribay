@@ -39,6 +39,7 @@ import {
   bloqueConVideo,
   claveEjercicio,
   pideCargas,
+  etiquetaChip,
   lecturaASesion,
   revisionLectura,
   confirmarLectura,
@@ -710,7 +711,7 @@ export default function Entreno() {
               setVerTodo(false)
             }}
           >
-            {i + 1} · {T[b.tipo] || b.tipo}
+            {i + 1} · {etiquetaChip(b, T)}
           </button>
         ))}
         {s.bloques.length > 1 && (
@@ -726,7 +727,7 @@ export default function Entreno() {
           return (
             <section key={i}>
               <button className="ghost" style={{width: '100%', textAlign: 'left'}} onClick={() => setBq(i)}>
-                {i + 1}. {T[b.tipo] || b.tipo}
+                {i + 1}. {etiquetaChip(b, T)}
                 {R.minutos ? ` · ${R.minutos} min` : ''}
                 <small style={{display: 'block', fontWeight: 400}}>
                   {R.n} {R.n === 1 ? 'ejercicio' : 'ejercicios'}
@@ -744,19 +745,21 @@ export default function Entreno() {
         return (
           <section key={i}>
             <div className="row">
-              <select value={b.tipo} onChange={e => up(i, {tipo: e.target.value})}>
+              <select value={b.tipo} onChange={e => up(i, e.target.value === 'libre' ? {tipo: 'libre', minutos: undefined} : {tipo: e.target.value})}>
                 {Object.entries(T).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
                   </option>
                 ))}
               </select>
-              <input
-                type="number"
-                value={b.minutos || ''}
-                placeholder="min"
-                onChange={e => up(i, {minutos: +e.target.value})}
-              />
+              {b.tipo !== 'libre' && (
+                <input
+                  type="number"
+                  value={b.minutos || ''}
+                  placeholder="min"
+                  onChange={e => up(i, {minutos: +e.target.value})}
+                />
+              )}
               {CON_RELOJ.includes(b.tipo) && <button aria-label="Iniciar el reloj de este bloque" onClick={() => lanzar(b, i)}>
                   <Icono n="play" tam={18} />
                 </button>}
@@ -815,9 +818,22 @@ export default function Entreno() {
               filas
             ) : (
               <>
+                {b.tipo === 'libre' && (
+                  <small className="mu" style={{display: 'block'}}>
+                    Sin timer: hacelo a tu ritmo, sin cargas.
+                  </small>
+                )}
                 <ul className="lect">
                   {(b.ejercicios || []).filter(x => x.trim()).map((e, j) => <li key={j}>{nombreEjercicio(e)}</li>)}
                 </ul>
+                {b.tipo === 'libre' && !hayEj && (
+                  <p className="mu">A elección en el gimnasio.</p>
+                )}
+                {b.tipo === 'libre' && i < s.bloques.length - 1 && (
+                  <button className="ghost" style={{width: '100%', marginTop: 8}} onClick={() => { setBq(i + 1); setVerTodo(false) }}>
+                    Bloque hecho · seguir
+                  </button>
+                )}
                 {resumenReloj(b) && (
                   <small className="mu" style={{display: 'block'}}>
                     <Icono n="reloj" tam={16} className="en-texto" /> {resumenReloj(b)} · tocá el botón de play para el reloj

@@ -281,7 +281,7 @@ test('mapeo rutina→sesión: tipos por modo/título, params en rango, estructur
     {t: 'Tabata a elección (video)', ejercicios: ['Plancha'], modo: 'libre', params: {}}
   ]})
   assert.equal(sesion.origen, 'bribay')
-  assert.deepEqual(sesion.bloques.map(b => b.tipo), ['warmup', 'warmup', 'emom', 'amrap', 'forTime', 'amrap'])
+  assert.deepEqual(sesion.bloques.map(b => b.tipo), ['warmup', 'warmup', 'emom', 'amrap', 'forTime', 'libre'])
   assert.deepEqual(sesion.bloques[0], {tipo: 'warmup', nombre: 'Movilidad', ejercicios: ['Gato'], trab: 40, rond: 2})
   assert.deepEqual(sesion.bloques[2], {tipo: 'emom', nombre: 'EMOM 12', ejercicios: ['Swing'], intervalo: 60, rond: 12})
   assert.equal(sesion.bloques[3].minutos, 10)

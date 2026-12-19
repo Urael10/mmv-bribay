@@ -584,6 +584,7 @@ header {
 .bchips .chip {
   flex: 0 0 auto;
   white-space: nowrap;
+  min-height: 44px;
 }
 .bib input[type='text'],
 .bib input[type='search'],

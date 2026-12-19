@@ -8,7 +8,8 @@ export const TIPOS = {
   emom: 'EMOM',
   amrap: 'AMRAP',
   tabata: 'Tabata',
-  forTime: 'For time'
+  forTime: 'For time',
+  libre: 'Sin timer'
 }
 export const CON_RELOJ = ['movilidad', 'warmup', 'emom', 'amrap', 'tabata', 'forTime']
 export const POR_EJERCICIO = ['movilidad', 'warmup'] // 40 s por ejercicio, en vueltas (entrega 12)
@@ -26,6 +27,7 @@ export const emomIntervalos = b => Math.max(1, Math.round((pos(b?.minutos, 10) *
 
 // Segmentos del bloque: [{l: etiqueta, s: segundos, previo?, sube?}]
 export function armarSegmentos(b) {
+  if (b?.tipo === 'libre') return [] // sin timer: ningún camino lanza reloj
   const m = pos(b.minutos, 10)
   const previo = {l: 'Preparate', s: PREVIO, previo: true}
   const nom = nombresEj(b),

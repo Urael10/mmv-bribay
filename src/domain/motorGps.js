@@ -34,7 +34,7 @@ export const TIPOS_GPS = {
   bicicleta: {
     tipo: 'bicicleta',
     velMax: 25, // m/s (90 km/h): una bajada a 50 km/h se mide, no da 0
-    TmaxSeg: 5,
+    TmaxSeg: 10, // igual que caminata: a 5 s, cadencia >5 s dejaba medida y estimada en 0 (2026-12-19)
     umbralAnclaM: 8,
     maxAccuracyM: 30,
     metrica: 'velocidad', // km/h

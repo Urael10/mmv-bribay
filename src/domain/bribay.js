@@ -5,9 +5,8 @@ import {estructuraBloque, SINONIMOS} from './entreno.js'
 
 // Modos reales del cliente Bribay que no están en SINONIMOS de la pizarra:
 // calent = calentamiento por intervalos, inter = intervalos trabajo/descanso
-// (encaja en tabata de MMV), libre = sin timer (MMV no tiene bloque sin
-// reloj: cae en amrap y la tarjeta avisa «Revisá los tiempos en Entreno»).
-const MODOS_EXTRA = {calent: 'warmup', inter: 'tabata', libre: 'amrap'}
+// (encaja en tabata de MMV), libre = bloque sin timer de MMV (tipo libre).
+const MODOS_EXTRA = {calent: 'warmup', inter: 'tabata', libre: 'libre'}
 
 const claveSinonimo = s => String(s ?? '').toLowerCase().replace(/[\s_-]/g, '')
 
@@ -61,16 +60,19 @@ export function sesionDesdeRutinaBribay(rutina) {
   const bloques = Array.isArray(rutina?.bloques) ? rutina.bloques : []
   if (!bloques.length) return null
   return {
-    bloques: bloques.map(b =>
-      estructuraBloque({
-        tipo: tipoDesdeBloqueBribay(b),
+    bloques: bloques.map(b => {
+      const tipo = tipoDesdeBloqueBribay(b),
+        params = paramsSanos(b?.params)
+      if (tipo === 'libre') delete params.minutos // sin timer: ningún tiempo fantasma
+      return estructuraBloque({
+        tipo,
         nombre: typeof b?.t === 'string' ? b.t.trim().slice(0, 80) || undefined : undefined,
         ejercicios: (Array.isArray(b?.ejercicios) ? b.ejercicios : []).filter(
           e => typeof e === 'string' && e.trim()
         ),
-        ...paramsSanos(b?.params)
+        ...params
       })
-    ),
+    }),
     origen: 'bribay'
   }
 }

@@ -3,7 +3,7 @@ import {db, hoy} from '../../data/db'
 import {gpsNativo} from '../../platform/gpsNativo'
 import {crearMotorGps} from '../../services/motorGps'
 import {calcularMotorGps, estadoSenalGps} from '../../domain/motorGps'
-import {armarRuta, RUTA_CFG} from '../../domain/rutas'
+import {filaRutaMotor, RUTA_CFG} from '../../domain/rutas'
 import {guardarRutaMotor, agregadosComparacionRuta} from '../../data/rutas'
 import {flagInstrumentoGps, controlesGps, puedeGuardarGps, senalHonesta, checkpointGps, recuperacionGps} from '../../domain/instrumento'
 import {
@@ -224,6 +224,7 @@ export default function MotorGps({tipoInicial = null}) {
   const [recuperada, setRecuperada] = useState(null)
   const [ocupado, setOcupado] = useState(false)
   const [resumen, setResumen] = useState(null)
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false)
   // Flag M2 obligatorio: se evalúa al montar / antes de grabar, nunca durante.
   const [instrumento, setInstrumento] = useState(() => {
     try { return flagInstrumentoGps(localStorage.getItem('mv_instrumento_gps')) } catch { return true }
@@ -246,15 +247,10 @@ export default function MotorGps({tipoInicial = null}) {
           finMs: ses.finEn || Date.now()
         })
         const fecha = hoy()
-        const fila = armarRuta({
-          fecha,
-          tipo,
-          distM: calc.distanciaMedidaM,
-          seg: calc.tiempoMovimientoSeg || calc.tiempoTotalSeg,
-          segs: calc.segs,
-          ocultarM: RUTA_CFG.ocultarM
-        })
-        if (fila) await guardarRutaMotor({...fila, id, distanciaEstimadaM: Math.round(calc.distanciaEstimadaM)})
+        // N1: con duración y traza cruda se guarda siempre, aunque la
+        // medida sea 0; filaRutaMotor marca sinMedicionConfiable si aplica.
+        const fila = filaRutaMotor({id, fecha, tipo, calc, puntos: pts, ocultarM: RUTA_CFG.ocultarM})
+        if (fila) await guardarRutaMotor(fila)
         ultimoGuardadoRef.current = {id, calc, rutaGuardada: !!fila}
         await db.actividades.put({
           id: ses.id,
@@ -463,6 +459,13 @@ export default function MotorGps({tipoInicial = null}) {
         <div className="gps-hoja" role="dialog" aria-label={hoja.titulo}>
           <b>{hoja.titulo}</b>
           <span className="mu">Quedó un checkpoint guardado. Nada se perdió todavía: elegí qué hacer.</span>
+          {calc && (
+            <span>
+              {km} km medidos
+              {calc.distanciaEstimadaM > 0 ? ` · +${(calc.distanciaEstimadaM / 1000).toFixed(2).replace('.', ',')} km estimados` : ''}
+              {calc.sinSenalConfiable ? ' · sin medición confiable' : ''} · {tiempo}
+            </span>
+          )}
           {hoja.opciones.includes('recuperar') && (
             <button type="button" className="pri" disabled={ocupado}
               onClick={() => actuar(() => motor.continuar({tramoNuevo: true}), 'Recuperada: continúa como tramo nuevo; el corte quedó marcado.')}>
@@ -470,15 +473,28 @@ export default function MotorGps({tipoInicial = null}) {
             </button>
           )}
           {hoja.opciones.includes('guardar') && (
-            <button type="button" disabled={ocupado || !puedeGuardarGps(calc?.distanciaMedidaM)} onClick={terminar}>
+            <button type="button" disabled={ocupado || !puedeGuardarGps({duracionSeg: calc?.tiempoTotalSeg, puntosCrudos: puntos.length})} onClick={terminar}>
               Guardar lo registrado
             </button>
           )}
-          {hoja.opciones.includes('descartar') && (
-            <button type="button" className="ghost" disabled={ocupado}
-              onClick={() => actuar(() => motor.descartar(), 'Salida descartada.')}>
+          {hoja.opciones.includes('descartar') && !confirmarDescarte && (
+            <button type="button" className="ghost" disabled={ocupado} onClick={() => setConfirmarDescarte(true)}>
               Descartar
             </button>
+          )}
+          {hoja.opciones.includes('descartar') && confirmarDescarte && (
+            <span className="gps-confirmar" role="group" aria-label="Confirmar descarte">
+              <span>¿Descartar la salida sin guardar? No se puede recuperar.</span>
+              <span className="gps-confirmar-acciones">
+                <button type="button" className="pri" disabled={ocupado}
+                  onClick={() => { setConfirmarDescarte(false); actuar(() => motor.descartar(), 'Salida descartada.') }}>
+                  Sí, descartar
+                </button>
+                <button type="button" className="ghost" disabled={ocupado} onClick={() => setConfirmarDescarte(false)}>
+                  Cancelar
+                </button>
+              </span>
+            </span>
           )}
         </div>
       )}
@@ -567,12 +583,15 @@ export default function MotorGps({tipoInicial = null}) {
           {ctl.terminar && (
             <>
               <BotonTerminarHold
-                disabled={ocupado || !puedeGuardarGps(calc.distanciaMedidaM)}
-                extraDescribedBy={!puedeGuardarGps(calc.distanciaMedidaM) ? 'gps-cero' : undefined}
+                disabled={ocupado || !puedeGuardarGps({duracionSeg: calc.tiempoTotalSeg, puntosCrudos: puntos.length})}
+                extraDescribedBy={!puedeGuardarGps({duracionSeg: calc.tiempoTotalSeg, puntosCrudos: puntos.length}) ? 'gps-cero' : undefined}
                 onTerminar={terminar}
               />
-              {!puedeGuardarGps(calc.distanciaMedidaM) && (
-                <p id="gps-cero" className="mu">Todavía marca 0,00 km: no hay distancia para guardar. Seguí un poco o descartá.</p>
+              {!puedeGuardarGps({duracionSeg: calc.tiempoTotalSeg, puntosCrudos: puntos.length}) && (
+                <p id="gps-cero" className="mu">Todavía no hay traza GPS para guardar. Esperá la primera señal o descartá.</p>
+              )}
+              {calc.sinSenalConfiable && puntos.length > 0 && (
+                <p className="mu">Sin medición confiable todavía: igual podés guardar, queda marcado y la traza se conserva.</p>
               )}
               <button type="button" className="ghost" disabled={ocupado}
                 onClick={() => actuar(() => motor.descartar(), 'Salida descartada.')}>

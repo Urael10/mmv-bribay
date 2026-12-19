@@ -41,7 +41,7 @@ test('tabla por tipo: valores fijados y bicicleta sin pasos ni calibración', ()
   )
   assert.deepEqual(
     [TIPOS_GPS.bicicleta.velMax, TIPOS_GPS.bicicleta.TmaxSeg, TIPOS_GPS.bicicleta.umbralAnclaM, TIPOS_GPS.bicicleta.maxAccuracyM],
-    [25, 5, 8, 30]
+    [25, 10, 8, 30]
   )
   assert.equal(TIPOS_GPS.caminata.metrica, 'ritmo')
   assert.equal(TIPOS_GPS.bicicleta.metrica, 'velocidad')

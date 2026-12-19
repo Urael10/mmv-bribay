@@ -425,3 +425,81 @@ export function resumenRutasParaIA(lista = []) {
     porTipo
   }
 }
+
+// ---------- Guardado del motor GPS: nunca perder el recorrido (N1) ----------
+// Traza cruda compacta: [dtSeg, lat, lon, precisionM|null] desde el primer
+// punto, 6 decimales. Se conserva en la fila para recalcular si cambia un
+// umbral; entra en el backup como parte de `rutas` (sin migración Dexie:
+// campos extra sin índice, precedente distanciaEstimadaM).
+export function compactarCrudos(puntos = []) {
+  const validos = (Array.isArray(puntos) ? puntos : [])
+    .map(p => ({
+      lat: p?.latitude ?? p?.lat,
+      lon: p?.longitude ?? p?.lon,
+      t: p?.time ?? p?.t,
+      acc: p?.accuracy ?? p?.precision
+    }))
+    .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon) && Number.isFinite(p.t))
+    .sort((a, b) => a.t - b.t)
+  if (!validos.length) return []
+  const t0 = validos[0].t,
+    r6 = v => Math.round(v * 1e6) / 1e6
+  return validos.map(p => [
+    Math.round((p.t - t0) / 1000),
+    r6(p.lat),
+    r6(p.lon),
+    Number.isFinite(p.acc) && p.acc > 0 ? Math.round(p.acc) : null
+  ])
+}
+
+// Fila de `rutas` para una salida del motor. Con medición normal es la de
+// armarRuta; si armarRuta da null (pocos aptos, <100 m o <60 s) pero la
+// regla N1 habilita guardar, se guarda igual marcada sinMedicionConfiable
+// cuando no hubo puntos aptos. null solo si no hay nada que guardar.
+export function filaRutaMotor({id, fecha, tipo, calc, puntos = [], ocultarM = RUTA_CFG.ocultarM} = {}) {
+  if (!fecha || !calc) return null
+  const crudos = compactarCrudos(puntos)
+  const duracionSeg = calc.tiempoTotalSeg || 0
+  if (!(duracionSeg > 0) || crudos.length < 1) return null
+  const seg = Math.round(calc.tiempoMovimientoSeg || duracionSeg)
+  const base = armarRuta({
+    fecha,
+    tipo,
+    distM: calc.distanciaMedidaM,
+    seg,
+    segs: calc.segs,
+    ocultarM
+  })
+  const fila = base || {
+    fecha,
+    inicio: Number.isFinite(puntos[0]?.time ?? puntos[0]?.t) ? (puntos[0].time ?? puntos[0].t) : null,
+    tipo: tipo || 'caminata',
+    distM: Math.round(calc.distanciaMedidaM || 0),
+    seg,
+    ritmo: ritmoSegKm(calc.distanciaMedidaM, seg), // null con dist 0: sin división por cero
+    parciales: [],
+    puntos: [],
+    nPuntos: 0
+  }
+  return {
+    ...fila,
+    ...(id !== undefined ? {id} : {}),
+    distanciaEstimadaM: Math.round(calc.distanciaEstimadaM || 0),
+    puntosCrudos: crudos,
+    ...(calc.sinSenalConfiable ? {sinMedicionConfiable: true} : {})
+  }
+}
+
+// Etiqueta honesta de una ruta guardada: medida y estimada por separado,
+// «sin medición confiable» nunca se disfraza de 0 km a secas. Filas viejas
+// sin los campos nuevos se leen como medición normal.
+export function etiquetaRuta(r) {
+  const km = m => ((m || 0) / 1000).toFixed(2).replace('.', ',')
+  if (r?.sinMedicionConfiable)
+    return r.distanciaEstimadaM > 0
+      ? `sin medición confiable · ≈${km(r.distanciaEstimadaM)} km estimados`
+      : 'sin medición confiable'
+  return r?.distanciaEstimadaM > 0
+    ? `${km(r.distM)} km medidos · +${km(r.distanciaEstimadaM)} km estimados`
+    : `${km(r?.distM)} km`
+}

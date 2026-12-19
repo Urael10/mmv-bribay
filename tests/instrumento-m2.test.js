@@ -32,14 +32,15 @@ test('M2 caracterización del motor con traza fija', () => {
   assert.equal(c.sinSenalConfiable, false)
 })
 
-test('M2 flag, controles y guardar en 0,00 km', () => {
+test('M2 flag, controles y guardar con regla N1', () => {
   assert.equal(flagInstrumentoGps(null), true)
   assert.equal(flagInstrumentoGps('0'), false)
   assert.deepEqual(controlesGps('activa'), {pausar: true, reanudar: false, terminar: false, descartar: false})
   assert.deepEqual(controlesGps('pausada'), {pausar: false, reanudar: true, terminar: true, descartar: true})
-  assert.equal(puedeGuardarGps(0), false)
-  assert.equal(puedeGuardarGps(4.9), false)
-  assert.equal(puedeGuardarGps(5), true)
+  // Regla N1: duración + traza cruda, sin umbral de metros.
+  assert.equal(puedeGuardarGps({duracionSeg: 0, puntosCrudos: 10}), false)
+  assert.equal(puedeGuardarGps({duracionSeg: 60, puntosCrudos: 0}), false)
+  assert.equal(puedeGuardarGps({duracionSeg: 60, puntosCrudos: 1}), true)
 })
 
 test('M2 GPS honesto: sin señal, punteado, sin promesas ni coordenadas', () => {
@@ -78,6 +79,6 @@ test('M2 UI: Pausar ancho completo, Terminar solo en pausa, resumen y hoja', () 
   assert.match(ui, /ctl\.terminar/)
   assert.match(ui, /Seguir grabando/)
   assert.match(ui, /Recuperar y seguir/)
-  assert.match(ui, /0,00 km/)
+  assert.match(ui, /sin medición confiable|Sin medición confiable/)
   assert.doesNotMatch(ui, /latitud|longitud|rumbo/i)
 })

@@ -111,8 +111,31 @@ export const claveEjercicio = s =>
 
 // ---- Qué bloques piden kg y reps ----
 // Movilidad y warm up son de tiempo (p. ej. 40 s, 2 rondas): no piden cargas; se pueden anotar aparte, si querés.
-export const SIN_CARGAS = ['movilidad', 'warmup']
+export const SIN_CARGAS = ['movilidad', 'warmup', 'libre']
 export const pideCargas = b => !SIN_CARGAS.includes(b?.tipo)
+
+// Chip del bloque, regla determinista (informe bloque sin timer v3):
+// libre = nombre tal cual (o «Sin timer»); resto sin nombre o nombre igual al
+// tipo = solo tipo; nombre que empieza con el tipo + separador no alfanumérico
+// = nombre tal cual; cualquier otro = «tipo · nombre».
+const normChip = s =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+export function etiquetaChip(b, tipos) {
+  const nombre = String(b?.nombre ?? '').trim()
+  const tipo = tipos?.[b?.tipo] || b?.tipo || 'Bloque'
+  if (b?.tipo === 'libre') return nombre || 'Sin timer'
+  if (!nombre) return tipo
+  const n = normChip(nombre),
+    t = normChip(tipo)
+  if (n === t) return tipo
+  if (n.startsWith(t) && !/[a-z0-9]/.test(n[t.length] || '')) return nombre
+  return `${tipo} · ${nombre}`
+}
 
 // ---- Lectura de la pizarra ----
 export const SINONIMOS = {
@@ -122,7 +145,8 @@ export const SINONIMOS = {
   emom: 'emom',
   amrap: 'amrap',
   tabata: 'tabata',
-  fortime: 'forTime'
+  fortime: 'forTime',
+  libre: 'libre'
 }
 const normTipo = t => SINONIMOS[String(t ?? '').toLowerCase().replace(/[\s_-]/g, '')] || 'amrap'
 // Convierte lo que devolvió la IA en una sesión válida (nunca rompe aunque venga mal armada).
@@ -132,7 +156,7 @@ export function lecturaASesion(r) {
     .filter(b => b && typeof b === 'object')
     .map(b => {
       const m = num(b.minutos),
-        o = estructuraBloque({...b, tipo: normTipo(b.tipo), minutos: m > 0 ? m : undefined})
+        o = estructuraBloque({...b, tipo: normTipo(b.tipo), minutos: normTipo(b.tipo) !== 'libre' && m > 0 ? m : undefined})
       o.ejercicios = o.ejercicios.map(e => e.trim()).filter(Boolean)
       return o
     })
