@@ -14,6 +14,7 @@ import RegistroSueno from '../sueno/RegistroSueno'
 import {habitualNoche, OBJETIVO_SUENO_H} from '../../domain/sueno'
 import Icono from '../../ui/Icono'
 import NotaDelDia from './NotaDelDia'
+import TarjetaBribay from '../bribay/TarjetaBribay'
 import PanelInstrumento from './PanelInstrumento'
 import {ctaEntreno} from './ctaEntreno'
 import useMeta from './useMeta'
@@ -225,6 +226,7 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
       {cta.avisoVideos && (
         <small className="mu hoy-nota"><Icono n="video" tam={16} className="en-texto" /> Videos sin marcar como grabados (14 días): {videos.length}</small>
       )}
+      <TarjetaBribay onEmpezar={onEmpezar} />
       <section aria-label="Pendientes y hechos de hoy">
         <h3>{entrenoHoy || ckHecho ? 'Pendientes y hechos' : 'Pendientes'}</h3>
         <div className="p95-filas">

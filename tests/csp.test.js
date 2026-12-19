@@ -56,7 +56,16 @@ const hostsDe = ruta =>
   )
 
 test('connect-src e img-src cubren exactamente los orígenes reales del código', () => {
-  const red = new Set([...hostsDe('src/services/ia.js'), ...hostsDe('src/services/off.js')])
+  // Módulo B Bribay: bribay.js aporta script.google.com literal.
+  // script.googleusercontent.com es el destino de la redirección 302 del
+  // /exec de Apps Script (CSP chequea también la redirección): no aparece
+  // literal en el código y se declara como excepción explícita.
+  const red = new Set([
+    ...hostsDe('src/services/ia.js'),
+    ...hostsDe('src/services/off.js'),
+    ...hostsDe('src/services/bribay.js'),
+    'https://script.googleusercontent.com'
+  ])
   assert.deepEqual(new Set(directivas['connect-src'].filter(v => v.startsWith('https://'))), red)
   // Solo TILE_URL es imagen; la URL de atribución es un enlace de navegación.
   const tile = leer('src/domain/mapa.js').match(/TILE_URL = 'https:\/\/([a-z0-9.-]+)/)

@@ -115,7 +115,7 @@ export const SIN_CARGAS = ['movilidad', 'warmup']
 export const pideCargas = b => !SIN_CARGAS.includes(b?.tipo)
 
 // ---- Lectura de la pizarra ----
-const SINONIMOS = {
+export const SINONIMOS = {
   movilidad: 'movilidad',
   warmup: 'warmup',
   calentamiento: 'warmup',

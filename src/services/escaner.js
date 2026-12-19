@@ -22,7 +22,10 @@ const sinCamara = g => !g.navigator?.mediaDevices?.getUserMedia
 
 // Devuelve un detector listo, o lanza Error con un mensaje claro en español.
 // `alternativa` (opcional): función async que devuelve la clase BarcodeDetector de reemplazo.
-export async function crearDetector(g = globalThis, alternativa = cargarAlternativa) {
+// `formatos` (opcional): formatos a pedir; por defecto los de alimentos. El
+// QR de Bribay pide ['qr_code'] sin tocar el escáner de alimentos.
+export async function crearDetector(g = globalThis, alternativa = cargarAlternativa, {formatos: pedidos = FORMATOS} = {}) {
+  const esQr = pedidos.includes('qr_code')
   let Clase = g.BarcodeDetector
   if (typeof Clase !== 'function' && !sinCamara(g)) {
     try {
@@ -33,25 +36,37 @@ export async function crearDetector(g = globalThis, alternativa = cargarAlternat
   }
   if (typeof Clase !== 'function')
     throw new Error(
-      'Este navegador no puede leer códigos de barras con la cámara. Tipeá el número en el buscador.'
+      esQr
+        ? 'Este navegador no puede leer códigos QR con la cámara. Tipeá el código.'
+        : 'Este navegador no puede leer códigos de barras con la cámara. Tipeá el número en el buscador.'
     )
-  let formatos = FORMATOS
+  let formatos = pedidos
   try {
     const ok = await Clase.getSupportedFormats?.()
     if (Array.isArray(ok)) {
-      formatos = FORMATOS.filter(f => ok.includes(f))
+      formatos = pedidos.filter(f => ok.includes(f))
       if (!formatos.length) throw new Error('x')
     }
   } catch {
     throw new Error(
-      'Este navegador no lee los códigos de barras de alimentos (EAN/UPC). Tipeá el número en el buscador.'
+      esQr
+        ? 'Este navegador no lee códigos QR con la cámara. Tipeá el código.'
+        : 'Este navegador no lee los códigos de barras de alimentos (EAN/UPC). Tipeá el número en el buscador.'
     )
   }
   return new Clase({formats: formatos})
 }
 
-// Mira un cuadro de video y devuelve el primer código válido (dígito de control correcto), o null.
-export async function leerCuadro(detector, fuente) {
+// Validador por defecto: código de alimentos con dígito de control correcto.
+const validarAlimento = crudo => {
+  const c = canonico(crudo)
+  return gtinValido(c) ? c : null
+}
+
+// Mira un cuadro de video y devuelve el primer código válido según
+// `validar` (por defecto, GTIN de alimentos), o null. El QR de Bribay pasa
+// su validador de payload: un QR ajeno se ignora sin disparar nada.
+export async function leerCuadro(detector, fuente, validar = validarAlimento) {
   let r
   try {
     r = await detector.detect(fuente)
@@ -59,8 +74,8 @@ export async function leerCuadro(detector, fuente) {
     return null
   } // un cuadro que falla no corta el escaneo
   for (const b of r || []) {
-    const c = canonico(b?.rawValue)
-    if (gtinValido(c)) return c
+    const c = validar(b?.rawValue)
+    if (c) return c
   }
   return null
 }
@@ -70,16 +85,17 @@ export async function leerCuadro(detector, fuente) {
 export const mensajePausa = visibilidad =>
   visibilidad === 'hidden' ? 'La cámara se pausó al salir de la app. Cerrala y volvé a abrirla para escanear.' : null
 
-// Traduce los errores de getUserMedia a mensajes entendibles.
-export function mensajeCamara(e) {
+// Traduce los errores de getUserMedia a mensajes entendibles. `respaldo` es
+// la salida manual que se ofrece (buscar por número o tipear el código).
+export function mensajeCamara(e, respaldo = 'Tipeá el número en el buscador.') {
   const n = e?.name
   if (n === 'NotAllowedError' || n === 'SecurityError')
-    return 'No tengo permiso para usar la cámara. Permitila en los ajustes del navegador para este sitio y probá de nuevo.'
+    return 'No tengo permiso para usar la cámara. Permitila en los ajustes del navegador para este sitio y probá de nuevo. ' + respaldo
   if (n === 'NotFoundError' || n === 'OverconstrainedError')
-    return 'No encontré una cámara en este dispositivo. Tipeá el número en el buscador.'
+    return 'No encontré una cámara en este dispositivo. ' + respaldo
   if (n === 'NotReadableError')
-    return 'La cámara está siendo usada por otra app. Cerrala y probá de nuevo.'
-  return e?.message || 'No pude abrir la cámara. Tipeá el número en el buscador.'
+    return 'La cámara está siendo usada por otra app. Cerrala y probá de nuevo. ' + respaldo
+  return e?.message || 'No pude abrir la cámara. ' + respaldo
 }
 
 // Bucle de lectura: llama a alLeer(código) una sola vez y se detiene. Devuelve una función para cancelar.
@@ -87,6 +103,7 @@ export function iniciarLectura({
   detector,
   video,
   alLeer,
+  validar,
   intervalo = INTERVALO_MS,
   programar = setTimeout,
   cancelar = clearTimeout
@@ -96,7 +113,7 @@ export function iniciarLectura({
   const paso = async () => {
     if (!activo) return
     if (video.readyState >= 2) {
-      const c = await leerCuadro(detector, video)
+      const c = await leerCuadro(detector, video, validar)
       if (c && activo) {
         activo = false
         alLeer(c)

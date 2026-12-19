@@ -10,6 +10,7 @@ import {avisoIA} from '../../domain/avisoIA'
 import {INFO, fechaBuild, buscarActualizacion, actualizarAhora} from '../../version'
 import Icono from '../../ui/Icono'
 import Recordatorios from '../recordatorios/Recordatorios'
+import SeccionBribay from '../bribay/SeccionBribay'
 import {nivel as nivelFb, guardarNivel, sentir, confeti} from '../../services/feedback'
 import {NIVELES} from '../../domain/feedback'
 import {gpsNativo} from '../../platform/gpsNativo'
@@ -558,6 +559,7 @@ export default function Ajustes({onVersion, irA}) {
       <Instrumento />
       <Respaldo />
       <Perfil />
+      <SeccionBribay />
       <Recordatorios />
       <MapaRutas />
       <PruebaGpsPaso0 />

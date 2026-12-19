@@ -22,10 +22,10 @@ export const esFecha = f => {
 }
 
 // ── Origen de la sesión (foto / repetir / manual / plantilla) ──────────────
-export const ORIGENES = ['foto', 'repetir', 'manual', 'plantilla']
+export const ORIGENES = ['foto', 'repetir', 'manual', 'plantilla', 'bribay']
 export const origenValido = o => (ORIGENES.includes(o) ? o : null)
 export const etiquetaOrigen = o =>
-  ({foto: 'Foto de pizarra', repetir: 'Repetida', manual: 'Manual', plantilla: 'Plantilla'})[o] || 'Sin origen registrado'
+  ({foto: 'Foto de pizarra', repetir: 'Repetida', manual: 'Manual', plantilla: 'Plantilla', bribay: 'Rutina de Bribay'})[o] || 'Sin origen registrado'
 // La entrada recordada de Entreno (mv_entrada) se traduce al origen que se guarda.
 export const origenDesdeEntrada = e =>
   ({pizarra: 'foto', foto: 'foto', ultima: 'repetir', repetir: 'repetir', plantilla: 'plantilla', plantillas: 'plantilla', manual: 'manual'})[e] || 'manual'
