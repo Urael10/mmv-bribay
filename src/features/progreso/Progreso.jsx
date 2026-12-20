@@ -26,6 +26,7 @@ import {
 } from '../../domain/stats'
 import Icono from '../../ui/Icono'
 import ProgresoInstrumento from './ProgresoInstrumento'
+import {motivoYSeguimiento} from '../../domain/motivo'
 import '../hoy/instrumento.css'
 
 const T = {
@@ -447,8 +448,19 @@ export default function Progreso({subInicial}) {
         <p className="mu">Cargando…</p>
       </section>
     )
+  const seg = motivoYSeguimiento({sesiones: d.ses, hoy: hoy()})
   return (
     <>
+      {/* Rediseño: el seguimiento se ve sin buscarlo, antes que el detalle. */}
+      <section className="ent-hero" aria-label="Tu progreso de un vistazo">
+        <span className="motivo-k">Progreso · esta semana</span>
+        <h2 className="motivo-t">{seg.semana} {seg.semana === 1 ? 'entreno' : 'entrenos'}</h2>
+        <p className="motivo-d">
+          {seg.total === 0
+            ? 'Todavía sin entrenos guardados: el primero abre tu historia.'
+            : `Semana pasada: ${seg.semanaAnterior}. ${seg.rachaSemanas ? `Racha de ${seg.rachaSemanas} ${seg.rachaSemanas === 1 ? 'semana' : 'semanas'} con 2+ entrenos. ` : ''}${seg.proximoHito ? `Próximo hito: ${seg.proximoHito} sesiones, te faltan ${seg.faltanParaHito}.` : ''}`}
+        </p>
+      </section>
       <ProgresoInstrumento />
       <TabsDeslizables
         etiqueta="Secciones de Progreso"

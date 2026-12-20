@@ -83,29 +83,43 @@ export default function TarjetaBribay({onEmpezar, datosIniciales = null}) {
       )}
       {rutina && (
         <>
-          {rutina.titulo && <p><b>{rutina.titulo}</b></p>}
-          {rutina.bloques.map((b, i) => (
-            <div className="bribay-bloque" key={i}>
-              <h4>{b.t || `Bloque ${i + 1}`}</h4>
-              <ul className="bribay-ejercicios">
-                {b.ejercicios.map((e, j) => {
-                  const hecho = esHechoBribay(e, hechos)
-                  return (
-                    <li key={j} className={hecho ? 'hecho' : undefined}>
-                      {hecho ? (
-                        <span className="bribay-tilde" aria-label="Hecho en Bribay">
-                          <Icono n="check" tam={18} />
-                        </span>
-                      ) : (
-                        <span className="bribay-sin-tilde" aria-hidden="true" />
-                      )}
-                      <span>{e}</span>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          ))}
+          {rutina.titulo && <p className="bribay-titulo"><b>{rutina.titulo}</b></p>}
+          {/* Rediseño: la rutina se lee de un vistazo (bloques en filas);
+              los ejercicios quedan a un toque, sin scroll largo en Hoy. */}
+          <ol className="bribay-resumen">
+            {rutina.bloques.map((b, i) => (
+              <li key={i}>
+                <span className="mono">{i + 1}</span>
+                <b>{b.t || `Bloque ${i + 1}`}</b>
+                <small className="mu">{b.ejercicios.length} {b.ejercicios.length === 1 ? 'ejercicio' : 'ejercicios'}</small>
+              </li>
+            ))}
+          </ol>
+          <details className="bribay-detalle">
+            <summary className="tag">Ver los ejercicios</summary>
+            {rutina.bloques.map((b, i) => (
+              <div className="bribay-bloque" key={i}>
+                <h4>{b.t || `Bloque ${i + 1}`}</h4>
+                <ul className="bribay-ejercicios">
+                  {b.ejercicios.map((e, j) => {
+                    const hecho = esHechoBribay(e, hechos)
+                    return (
+                      <li key={j} className={hecho ? 'hecho' : undefined}>
+                        {hecho ? (
+                          <span className="bribay-tilde" aria-label="Hecho en Bribay">
+                            <Icono n="check" tam={18} />
+                          </span>
+                        ) : (
+                          <span className="bribay-sin-tilde" aria-hidden="true" />
+                        )}
+                        <span>{e}</span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ))}
+          </details>
           <p className="mu" style={{marginTop: 12}}>
             Revisá los tiempos en Entreno antes de arrancar el reloj.
             {hechos.length > 0 &&

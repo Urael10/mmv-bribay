@@ -177,6 +177,7 @@ export default function App() {
             onEmpezar={() => ir('entreno')}
             onComidas={() => ir('comidas')}
             onRutas={() => ir('progreso', 'rutas')}
+            onVincular={() => ir('ajustes')}
             pedido={pedido}
           />
         </div>

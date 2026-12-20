@@ -886,6 +886,7 @@ export default function ActividadFisica({onVerRutas, tipoGps = null}) {
     <>
     <section className="act-inst" style={{gridColumn: 'span 2'}}>
       <h3>Actividad física</h3>
+      <p className="motivo-d">Caminar o bicicleta con GPS, también con la pantalla apagada. Elegí, tocá Empezar y salí: la distancia se guarda sola.</p>
       <NavFecha
         titulo={fecha === hoy() ? 'Hoy' : new Date(`${fecha}T12:00:00`).toLocaleDateString('es-AR', {weekday: 'short', day: 'numeric', month: 'short'})}
         anteriorLabel="Día anterior"

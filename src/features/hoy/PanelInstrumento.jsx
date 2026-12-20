@@ -211,7 +211,6 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
         </div>
       )}
       <div className="inst-meta-row">
-        <span>Cada segmento = 5 puntos · borde del 17 = meta {META_LECTURA}</span>
         <span>El peso no puntúa</span>
       </div>
     </section>
@@ -304,7 +303,7 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
         ? 'Registrado hoy. No entra en la lectura del día.'
         : `${pesoInfo?.ultimo ? `Último registro: ${String(pesoInfo.ultimo).replace('.', ',')} kg. ` : ''}No entra en la lectura del día.`}</span>
     </button>
-    <section className="inst" aria-label="Cierre del día">
+    <details className="inst inst-cierre"><summary className="tag">Cierre del día</summary>
       <div className="p95-fila" style={{cursor: 'default'}}>
         <span className="p95-fila-txt">
           <b>Cierre del día <span className="p95-tag">NUEVO</span></b>
@@ -337,7 +336,7 @@ export default function PanelInstrumento({onActividad, onComidas, onAgua, aguaAb
           return null
         }
       })()}
-    </section>
+    </details>
     </>
   )
 }

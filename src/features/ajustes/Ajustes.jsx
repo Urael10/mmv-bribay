@@ -555,14 +555,19 @@ export default function Ajustes({onVersion, irA}) {
   }, [irA])
   return (
     <>
-      <Version onVersion={onVersion} />
-      <Instrumento />
-      <Respaldo />
-      <Perfil />
+      {/* Rediseño: primero lo que el socio busca (Bribay, avisos, mapa,
+          perfil y copia); lo técnico queda abajo, sin perder nada. */}
+      <section className="ent-hero">
+        <span className="motivo-k">Ajustes</span>
+        <h2 className="motivo-t">Tu cuenta y tu teléfono</h2>
+        <p className="motivo-d">Bribay, avisos, mapa sin conexión y tu copia de seguridad, en ese orden.</p>
+      </section>
       <SeccionBribay />
       <Recordatorios />
       <MapaRutas />
-      <PruebaGpsPaso0 />
+      <Perfil />
+      <Respaldo />
+      <Instrumento />
       <UsoIA />
       <section>
         <h3>Ajustes</h3>
@@ -661,6 +666,11 @@ export default function Ajustes({onVersion, irA}) {
           </button>
         </div>
       </section>
+      <details className="aj-tecnico">
+        <summary className="tag">Prueba técnica GPS (paso 0b)</summary>
+        <PruebaGpsPaso0 />
+      </details>
+      <Version onVersion={onVersion} />
     </>
   )
 }

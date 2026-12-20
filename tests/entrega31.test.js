@@ -34,7 +34,7 @@ test('Hoy en pantalla ancha: el panel Instrumento va en la fila 1 a todo el anch
   assert.match(leer('src/tokens.css'), /@media \(min-width: 840px\)[\s\S]*--ancho-app: 760px/)
 })
 test('Hoy: panel Instrumento primero y sin teselas; el resto conserva el orden', () => {
-  const orden = ['<PanelInstrumento', 'CONTINUAR ENTRENO', 'Foto de la pizarra', '<Preparacion', '<AvisoDescarga', 'id="hoy-agua"', 'id="hoy-checkin"', 'id="hoy-mas"']
+  const orden = ['<MotivoHoy', '<TarjetaBribay', '<PanelInstrumento', 'CONTINUAR ENTRENO', 'Foto de la pizarra', '<Preparacion', '<AvisoDescarga', 'id="hoy-agua"', 'id="hoy-checkin"', 'id="hoy-mas"'] // rediseño 2026-12-19: motivo y rutina primero
   const pos = orden.map(t => hoy.indexOf(t))
   assert.ok(pos.every(p => p > 0))
   assert.deepEqual([...pos].sort((a, b) => a - b), pos)

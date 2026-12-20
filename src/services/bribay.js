@@ -127,7 +127,93 @@ export const MENSAJES = {
     'No pude conectar con Bribay. Revisá tu conexión y probá de nuevo; si el código venció, generá uno nuevo en Bribay.',
   RED_RUTINA: 'No pude leer la rutina de Bribay. Revisá tu conexión y reintentá.',
   GUARDADO:
-    'Bribay aceptó el código pero no pude guardar la vinculación en este dispositivo. Generá un código nuevo y probá otra vez.'
+    'Bribay aceptó el código pero no pude guardar la vinculación en este dispositivo. Generá un código nuevo y probá otra vez.',
+  RED_TURNOS: 'No pude conectar con Bribay. Tu reserva no se confirmó: reintentá, no se duplica.',
+  SIN_CUPO: 'Ese turno se completó recién. Probá otro horario o anotate en la lista de espera.',
+  CUOTA_VENCIDA: 'Tu mensualidad está vencida. Renovala en el gimnasio para poder reservar.',
+  YA_TIENE_TURNO: 'Ya tenés tu turno de ese día. Cancelalo si querés cambiarlo.',
+  TURNO_PASADO: 'Ese turno ya empezó.',
+  NO_DISPONIBLE: 'Ese turno no está disponible.',
+  ESPERA_LLENA: 'La lista de espera de ese turno está completa. Probá otro horario.',
+  HAY_CUPO: 'Todavía hay lugar en ese turno: reservalo directamente.',
+  PARAMETROS_INVALIDOS: 'Ese turno no es válido. Actualizá la lista y probá de nuevo.',
+  CLAVE_REUTILIZADA: 'Ese intento ya se usó para otra cosa. Tocá de nuevo para generar uno nuevo.',
+  INTENCION_CADUCADA: 'Ese pedido venció; revisá tu turno y tocá de nuevo si querés',
+  ERROR_INTERNO: 'Bribay tuvo un problema interno. Tu reserva no se confirmó: reintentá en unos minutos.',
+  LIMITE: 'Demasiados intentos seguidos. Esperá un minuto y probá de nuevo.',
+  SERVICIO_PAUSADO: 'La reserva desde MMV está pausada por ahora. Reservá desde la app de Bribay.'
+}
+
+// Turnos (reserva desde MMV, función principal 2026-12-19). Contrato servidor:
+// informe-modulo-servidor-reservas-mmv-2026-12-19.md. La confirmación vale solo
+// con respuesta del servidor; nunca optimista. Cada intento lleva clave de
+// idempotencia: reintentar con la misma clave no duplica.
+export function normalizarTurnos(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null
+  const fechaOk = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
+  const turno = t => {
+    if (!t || typeof t !== 'object') return null
+    const hora = typeof t.hora === 'string' && /^\d{2}:\d{2}$/.test(t.hora) ? t.hora : null
+    const clase = textoCorto(t.clase, 60)
+    if (!hora || !clase) return null
+    const cupo = Math.max(0, Math.min(200, Math.floor(+t.cupo) || 0))
+    const usados = Math.max(0, Math.min(cupo || 200, Math.floor(+t.usados) || 0))
+    return {
+      hora, clase, cupo, usados,
+      libres: Math.max(0, cupo - usados),
+      mia: t.mia === true,
+      pasado: t.pasado === true,
+      espera: Math.max(0, Math.floor(+t.espera) || 0),
+      puesto: Math.max(0, Math.floor(+t.puesto) || 0)
+    }
+  }
+  const turnos = (Array.isArray(r.turnos) ? r.turnos : []).map(turno).filter(Boolean).slice(0, 40)
+  const mias = (Array.isArray(r.mias) ? r.mias : [])
+    .map(m => {
+      const f = fechaOk(m?.fecha), t = turno({...m, cupo: 1, usados: 0})
+      return f && t ? {fecha: f, hora: t.hora, clase: t.clase} : null
+    })
+    .filter(Boolean)
+    .slice(0, 20)
+  return {
+    hoy: fechaOk(r.hoy) || '',
+    fecha: fechaOk(r.fecha) || fechaOk(r.hoy) || '',
+    dias: (Array.isArray(r.dias) ? r.dias : []).map(fechaOk).filter(Boolean).slice(0, 8),
+    turnos,
+    mias,
+    estadoCuota: ['activa', 'por_vencer', 'vencida'].includes(r.estadoCuota) ? r.estadoCuota : 'activa',
+    vence: fechaOk(r.vence) || '',
+    // Avisos persistentes de promoción desde lista de espera (origen espera):
+    // se muestran hasta que el socio los marca vistos o pasa el turno.
+    // Solo tokens con alcance reservas reciben avisos (servidor). Aviso
+    // derivado cuya reserva ya no está en mias (cancelada después de
+    // promover): se descarta en silencio, sin error ni «conseguiste lugar».
+    avisos: (Array.isArray(r.avisos) ? r.avisos : [])
+      .map(a => {
+        const f = fechaOk(a?.fecha), t = turno({...a, cupo: 1, usados: 0})
+        return f && t && typeof a.id === 'string' && a.id &&
+          mias.some(m => m.fecha === f && m.hora === t.hora && m.clase === t.clase)
+          ? {id: a.id.slice(0, 80), fecha: f, hora: t.hora, clase: t.clase, origen: 'espera'}
+          : null
+      })
+      .filter(Boolean)
+      .slice(0, 10),
+    v: Number.isFinite(+r.v) ? +r.v : 0
+  }
+}
+
+// Formato que el servidor valida: ^[A-Za-z0-9:_-]{8,128}$ (sin espacios de la
+// clase). El azar es de 128 bits cuando el entorno lo da; la clave nace por
+// intención y se descarta ante respuesta definitiva (ver TurnosBribay).
+export function claveIdempotencia(accion, fecha, hora, clase, azar = Math.random) {
+  const limpio = String(clase).replace(/[^A-Za-z0-9]/g, '').slice(0, 24)
+  let sufijo
+  if (azar === Math.random && globalThis.crypto?.getRandomValues) {
+    sufijo = [...globalThis.crypto.getRandomValues(new Uint8Array(16))]
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('')
+  } else sufijo = Math.floor(azar() * 1e12).toString(36)
+  return `${accion}:${fecha}:${hora}:${limpio}:${sufijo}`.slice(0, 128)
 }
 
 export class ErrorBribay extends Error {
@@ -249,6 +335,9 @@ export function crearServicioBribay({
     const r = await pedir('mmvRutinaDia', {token}, MENSAJES.RED_RUTINA)
     if (!r.ok) {
       if (r.error === 'OCUPADO') throw new ErrorBribay('OCUPADO')
+      // E3j: pausa del servicio no es vínculo inválido; el vínculo sigue.
+      if (r.error === 'SERVICIO_PAUSADO')
+        throw new ErrorBribay('SERVICIO_PAUSADO', 'La conexión con Bribay está pausada por ahora. Tu vínculo sigue guardado.')
       throw new ErrorBribay('NO_AUTORIZADO')
     }
     const norm = normalizarRutina(r.rutina, r.hechos)
@@ -267,8 +356,70 @@ export function crearServicioBribay({
     return {...norm, socio: {nombre: textoCorto(r.socio?.nombre) || ''}}
   }
 
+  const ERRORES_TURNO = ['OCUPADO', 'NO_AUTORIZADO', 'SIN_CUPO', 'CUOTA_VENCIDA', 'YA_TIENE_TURNO', 'TURNO_PASADO', 'NO_DISPONIBLE', 'ESPERA_LLENA', 'HAY_CUPO', 'PARAMETROS_INVALIDOS', 'CLAVE_REUTILIZADA', 'INTENCION_CADUCADA', 'ERROR_INTERNO', 'LIMITE', 'SERVICIO_PAUSADO']
+  async function turnosInterno(fecha) {
+    const token = leerToken()
+    if (!token) throw new ErrorBribay('SIN_VINCULO')
+    const r = await pedir('mmvTurnos', {token, v: 1, ...(fecha ? {fecha} : {})}, MENSAJES.RED_TURNOS)
+    if (r.v !== 1) throw new ErrorBribay('RED', MENSAJES.RED_TURNOS) // contrato distinto: indeterminado, no confirmar
+    if (!r.ok) throw new ErrorBribay(ERRORES_TURNO.includes(r.error) ? r.error : 'NO_AUTORIZADO')
+    const norm = normalizarTurnos(r)
+    if (!norm) throw new ErrorBribay('RED', MENSAJES.RED_TURNOS)
+    return norm
+  }
+  // Reservar/cancelar/espera: un reintento automático ante red/timeout/ocupado
+  // con la MISMA clave de idempotencia; el servidor devuelve el resultado ya
+  // registrado si el primer intento llegó. Sin respuesta, no hay confirmación.
+  async function accionTurnoInterna(accion, {fecha, hora, clase, clave}) {
+    const token = leerToken()
+    if (!token) throw new ErrorBribay('SIN_VINCULO')
+    const idempotencia = clave || claveIdempotencia(accion, fecha, hora, clase)
+    let ultimoError
+    // Presupuesto D3: OCUPADO admite 2 reintentos automáticos (la respuesta
+    // llega tras waitLock 5 s; 3 intentos + jitter entran en la meta de
+    // contención p95<10 s con retención p95≤0,4 s); red/timeout, 1 solo
+    // (cada intento puede costar el timeout de 15 s).
+    for (let intento = 0; intento < 3; intento++) {
+      try {
+        const r = await pedir(accion, {token, v: 1, fecha, hora, clase, idempotencia}, MENSAJES.RED_TURNOS)
+        if (r.v !== 1) throw new ErrorBribay('RED', MENSAJES.RED_TURNOS)
+        if (!r.ok) throw ERRORES_TURNO.includes(r.error) ? new ErrorBribay(r.error) : new ErrorBribay('RED', MENSAJES.RED_TURNOS)
+        const norm = normalizarTurnos(r)
+        return {
+          estado: typeof r.estado === 'string' ? r.estado : 'confirmado',
+          repetido: r.repetido === true,
+          ...(norm || {turnos: [], mias: [], dias: [], hoy: '', fecha, estadoCuota: 'activa', vence: '', avisos: [], v: 0})
+        }
+      } catch (e) {
+        ultimoError = e
+        const tope = e.codigo === 'OCUPADO' ? 2 : 1
+        // INTENCION_CADUCADA (F1) y demás errores de negocio: definitivos,
+        // sin reintento automático; clave nueva solo si el socio toca de nuevo.
+        const reintentable = e.codigo === 'RED' || e.codigo === 'TIMEOUT' || e.codigo === 'OCUPADO'
+        if (!reintentable || intento >= tope) throw e
+        await new Promise(res => setTimeout(res, 400 + Math.floor(Math.random() * 800))) // jitter: no reintentar todos a la vez
+      }
+    }
+    throw ultimoError
+  }
+
+  async function avisoVistoInterno(id) {
+    const token = leerToken()
+    if (!token) throw new ErrorBribay('SIN_VINCULO')
+    const r = await pedir('mmvAvisoVisto', {token, v: 1, aviso: id}, MENSAJES.RED_TURNOS)
+    if (r.v !== 1) throw new ErrorBribay('RED', MENSAJES.RED_TURNOS)
+    if (!r.ok) throw new ErrorBribay(ERRORES_TURNO.includes(r.error) ? r.error : 'RED', MENSAJES.RED_TURNOS)
+    return true
+  }
+
   return {
     estado,
+    avisoVisto: id => serializar(() => avisoVistoInterno(id)),
+    turnos: fecha => serializar(() => turnosInterno(fecha)),
+    reservarTurno: t => serializar(() => accionTurnoInterna('mmvReservar', t)),
+    cancelarTurno: t => serializar(() => accionTurnoInterna('mmvCancelarReserva', t)),
+    anotarEspera: t => serializar(() => accionTurnoInterna('mmvEspera', t)),
+    salirEspera: t => serializar(() => accionTurnoInterna('mmvSalirEspera', t)),
     canjear: (codigo, etiqueta) => serializar(() => canjearInterno(codigo, etiqueta)),
     leerRutinaDia: () => {
       if (!rutinaEnVuelo) {
@@ -300,3 +451,9 @@ export const estadoBribay = () => servicio.estado()
 export const canjearCodigoBribay = (codigo, etiqueta) => servicio.canjear(codigo, etiqueta)
 export const leerRutinaBribay = () => servicio.leerRutinaDia()
 export const desvincularBribay = () => servicio.desvincular()
+export const turnosBribay = fecha => servicio.turnos(fecha)
+export const reservarTurnoBribay = t => servicio.reservarTurno(t)
+export const cancelarTurnoBribay = t => servicio.cancelarTurno(t)
+export const anotarEsperaBribay = t => servicio.anotarEspera(t)
+export const salirEsperaBribay = t => servicio.salirEspera(t)
+export const avisoVistoBribay = id => servicio.avisoVisto(id)

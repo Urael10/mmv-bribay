@@ -466,6 +466,11 @@ export default function Entreno() {
     }
     return (
       <>
+        <section className="ent-hero">
+          <span className="motivo-k">Entreno</span>
+          <h2 className="motivo-t">¿Cómo empezás hoy?</h2>
+          <p className="motivo-d">Foto de la pizarra, repetir la última o una plantilla. Una sola elección y a entrenar.</p>
+        </section>
         <DiaDescanso />
         {msg.startsWith('Leyendo') && (
           <section aria-live="polite">
@@ -722,21 +727,7 @@ export default function Entreno() {
       </div>
       {s.bloques.map((b, i) => {
         const act = Math.min(bq, s.bloques.length - 1)
-        if (!verTodo && i !== act) {
-          const R = resumenBloque(b)
-          return (
-            <section key={i}>
-              <button className="ghost" style={{width: '100%', textAlign: 'left'}} onClick={() => setBq(i)}>
-                {i + 1}. {etiquetaChip(b, T)}
-                {R.minutos ? ` · ${R.minutos} min` : ''}
-                <small style={{display: 'block', fontWeight: 400}}>
-                  {R.n} {R.n === 1 ? 'ejercicio' : 'ejercicios'}
-                  {R.cargados ? ` · ${R.cargados} con carga` : ''} · tocá para abrir
-                </small>
-              </button>
-            </section>
-          )
-        }
+        if (!verTodo && i !== act) return null // los chips de arriba ya navegan los bloques
         const filas = (b.ejercicios || []).map(
           (e, j) =>
             e.trim() && <Fila key={j} t={e} tipo={b.tipo} v={b.reg?.[j]} set={r => up(i, {reg: {...b.reg, [j]: r}})} />

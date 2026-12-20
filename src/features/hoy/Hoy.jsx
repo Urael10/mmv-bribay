@@ -16,6 +16,9 @@ import Icono from '../../ui/Icono'
 import NotaDelDia from './NotaDelDia'
 import TarjetaBribay from '../bribay/TarjetaBribay'
 import PanelInstrumento from './PanelInstrumento'
+import MotivoHoy from './MotivoHoy'
+import TurnosBribay from '../bribay/TurnosBribay'
+import {estadoBribay} from '../../services/bribay'
 import {ctaEntreno} from './ctaEntreno'
 import useMeta from './useMeta'
 import {sentir, festejadaHoy} from '../../services/feedback'
@@ -48,6 +51,8 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
     [otro, setOtro] = useState(''),
     [videos, setVideos] = useState([]),
     [entrenoHoy, setEntrenoHoy] = useState(false),
+    [sesiones, setSesiones] = useState([]),
+    [turnosDatos, setTurnosDatos] = useState(null), // agenda Bribay: el motivo conoce la reserva
     [ckAb, setCkAb] = useState(false),
     [aguaAb, setAguaAb] = useState(false),
     [suAb, setSuAb] = useState(false),
@@ -81,9 +86,10 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
       .catch(() => {})
     db.sesiones
       .where('fecha')
-      .aboveOrEqual(sumaDias(hoy(), -13))
+      .aboveOrEqual(sumaDias(hoy(), -83))
       .toArray()
-      .then(a => { setVideos(videosPendientes(a, hoy())); setEntrenoHoy(a.some(x => x.fecha === hoy())) })
+      .then(a => { setSesiones(a); setVideos(videosPendientes(a, hoy())); setEntrenoHoy(a.some(x => x.fecha === hoy())) })
+      .catch(() => {})
   }, [])
   // «Preparación» sin datos y la fila de Sueño del panel piden el check-in: se abre, se trae a la vista el bloque pedido
   // (el check-in entero o el registro de sueño) y se enfoca, sin animación con «reducir movimiento».
@@ -171,7 +177,28 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
   }, [ckHecho])
   return (
     <div className="bento hoy">
-      {/* Primer bloque de Hoy: el panel Instrumento manda; sus filas hacen lo que hacían las teselas */}
+      {/* Rediseño 2026-12-19: primero el motivo de hoy y la rutina de Bribay;
+          después la lectura y los canales. Sin secciones duplicadas. */}
+      <div id="hoy-turnos"><TurnosBribay onVincular={onVincular} onDatos={setTurnosDatos} /></div>
+      <MotivoHoy
+        sesiones={sesiones}
+        checkinHecho={ckHecho}
+        enCurso={enCursoSlot}
+        rutinaBribay={estadoBribay().vinculado}
+        vinculadoBribay={estadoBribay().vinculado}
+        reservaHoy={(turnosDatos?.mias || []).find(m => m.fecha === hoy()) || null}
+        onAccion={accion => {
+          if (accion === 'turnos') document.getElementById('hoy-turnos')?.scrollIntoView({block: 'start', behavior: 'smooth'})
+          else if (accion === 'checkin') abrirCk('hoy-checkin')
+          else if (accion === 'comidas') onComidas()
+          else if (estadoBribay().vinculado && !enCursoSlot)
+            document.getElementById('hoy-bribay')?.scrollIntoView({block: 'start', behavior: 'smooth'})
+          else onEmpezar()
+        }}
+      />
+      <div id="hoy-bribay">
+        <TarjetaBribay onEmpezar={onEmpezar} />
+      </div>
       <PanelInstrumento
         onActividad={tipo => { if (tipo) setTipoActividad(tipo); setMasAb(true); setPedir(p => ({id: 'hoy-mas', n: p.n + 1})) }}
         onComidas={onComidas}
@@ -226,40 +253,6 @@ export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
       {cta.avisoVideos && (
         <small className="mu hoy-nota"><Icono n="video" tam={16} className="en-texto" /> Videos sin marcar como grabados (14 días): {videos.length}</small>
       )}
-      <TarjetaBribay onEmpezar={onEmpezar} />
-      <section aria-label="Pendientes y hechos de hoy">
-        <h3>{entrenoHoy || ckHecho ? 'Pendientes y hechos' : 'Pendientes'}</h3>
-        <div className="p95-filas">
-          <button type="button" className="p95-fila" onClick={onEmpezar}>
-            <Icono n="camara" tam={20} />
-            <span className="p95-fila-txt">
-              <b>Foto de la pizarra</b>
-              <small>{entrenoHoy ? 'Hecho · ya guardaste el entreno de hoy' : enCurso ? 'En curso · sesión sin terminar' : 'Pendiente · paso a paso sin tipear, o repetí la última'}</small>
-            </span>
-            <Icono n="chevron-der" tam={18} />
-          </button>
-          <button
-            type="button"
-            className="p95-fila"
-            onClick={() => { setSuAb(true); setPedir(p => ({id: 'hoy-sueno', n: p.n + 1})) }}
-          >
-            <Icono n="reloj" tam={20} />
-            <span className="p95-fila-txt">
-              <b>Alarma para dormir</b>
-              <small>{+h.sueno > 0 ? `Hecho · ${String(h.sueno).replace('.', ',')} h registradas` : 'Pendiente · dormí con alarma y se anota solo'}</small>
-            </span>
-            <Icono n="chevron-der" tam={18} />
-          </button>
-          <button type="button" className="p95-fila" onClick={() => abrirCk('hoy-checkin')}>
-            <Icono n="check" tam={20} />
-            <span className="p95-fila-txt">
-              <b>Check-in de hoy</b>
-              <small>{ckHecho === undefined ? 'Leyendo…' : ckHecho ? 'Hecho' : 'Pendiente · 20 s'}</small>
-            </span>
-            <Icono n="chevron-der" tam={18} />
-          </button>
-        </div>
-      </section>
       <Preparacion
         h={h}
         onCheckin={() => abrirCk('hoy-checkin')}

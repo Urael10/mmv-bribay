@@ -1,0 +1,171 @@
+/* Rediseño minimalista 2026-12-19 (maqueta aprobada por Cooper, auditoría
+   Claude A 8,8): una pantalla = una acción principal, filas con hairline en
+   vez de tarjetas apiladas, scroll corto, lima solo acción/vivo.
+   Solo tokens existentes: anda en oscuro y claro sin colores sueltos.
+   Especificidad alta a propósito: pisa las capas premium/propuesta95 sin
+   borrarlas (las funciones y textos quedan; cambia la presentación). */
+
+body .app main { padding-bottom: 96px; }
+body .app section {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--sp-4) 0;
+  border-bottom: 1px solid var(--ln);
+}
+body .app section:last-child { border-bottom: 0; }
+body .app h3 {
+  font-family: var(--font-data, monospace);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tx-2);
+  margin: 0 0 var(--sp-3);
+}
+body .app button { min-height: 44px; }
+body .app .pri, body .app .cta {
+  background: var(--ac);
+  color: var(--on-ac);
+  border: 0;
+  border-radius: 16px;
+  font-weight: 800;
+  font-size: 16px;
+  padding: 16px;
+  width: 100%;
+}
+body .app .ghost {
+  background: transparent;
+  color: var(--tx);
+  border: 1px solid var(--ln);
+  border-radius: 16px;
+  font-weight: 650;
+}
+body .app .chip {
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--ln);
+  background: transparent;
+  color: var(--tx-2);
+  font-weight: 700;
+  padding: 10px 14px;
+  white-space: nowrap;
+}
+body .app .chip.on { background: var(--ac); color: var(--on-ac); border-color: var(--ac); }
+
+/* Navegación inferior: 4 destinos con etiqueta siempre visible */
+body .app nav {
+  border-top: 1px solid var(--ln);
+  background: var(--bg);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+body .app nav button { min-height: 56px; color: var(--tx-2); font-size: 12px; font-weight: 700; }
+body .app nav button.on { color: var(--ac); }
+
+/* Motivo de hoy + seguimiento (primer bloque de Hoy) */
+body .app .motivo { border-bottom: 1px solid var(--ln); }
+.motivo-k {
+  font-family: var(--font-data, monospace);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--tx-2);
+  display: block;
+  margin-bottom: var(--sp-2);
+}
+.motivo-t { font-size: 30px; line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 var(--sp-2); }
+.motivo-d { color: var(--tx-2); font-size: 15px; line-height: 1.45; margin: 0 0 var(--sp-4); }
+body .app .motivo-cta { margin-bottom: var(--sp-4); }
+.segui { border-top: 1px solid var(--ln); padding-top: var(--sp-3); }
+.segui-lista { list-style: none; margin: 0; padding: 0; }
+.segui-lista li {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 11px 0; border-bottom: 1px solid var(--ln);
+}
+.segui-lista li:last-child { border-bottom: 0; }
+.segui-lista b { font-size: 15px; }
+.segui-lista span { color: var(--tx-2); font-size: 13px; line-height: 1.4; }
+.segui-nota { color: var(--tx-2); font-size: 13px; line-height: 1.45; margin: var(--sp-3) 0 0; }
+
+/* Panel Instrumento: lectura héroe, canales en filas planas */
+body .app .inst { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: var(--sp-4) 0; }
+body .app .inst-lectura { font-size: 64px; font-weight: 800; letter-spacing: -0.03em; }
+body .app .inst-fila, body .app .inst-peso {
+  border-bottom: 1px solid var(--ln);
+  border-radius: 0;
+  padding: 13px 2px;
+  min-height: 52px;
+}
+body .app .inst-fila-nota { display: none; }
+body .app .inst-acceso.main { background: var(--ac); color: var(--on-ac); border-radius: 16px; }
+body .app .inst-acceso.sec { background: transparent; color: var(--tx); border: 1px solid var(--ln); border-radius: 16px; box-shadow: none; }
+body .app .inst-paso-card { border-bottom: 1px solid var(--ln); padding: var(--sp-4) 0; }
+body .app .inst-cierre summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+/* Plegables como filas, no tarjetas */
+body .app .pleg-b {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ln);
+  border-radius: 0;
+  min-height: 56px;
+  padding: var(--sp-3) 2px;
+  width: 100%;
+  text-align: left;
+}
+body .app .prep-fila { background: transparent; border: 0; border-bottom: 1px solid var(--ln); border-radius: 0; padding: var(--sp-3) 2px; }
+
+/* Rutina Bribay compacta */
+.bribay-resumen { list-style: none; margin: 0 0 var(--sp-3); padding: 0; }
+.bribay-resumen li {
+  display: flex; align-items: baseline; gap: var(--sp-3);
+  padding: 11px 2px; border-bottom: 1px solid var(--ln);
+}
+.bribay-resumen li .mono { color: var(--tx-2); }
+.bribay-resumen li b { flex: 1; font-size: 16px; }
+.bribay-detalle summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+/* Comidas: foto del plato protagonista */
+.com-foto-pri { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.com-foto-pri .foto-pri, .com-foto-pri .foto-plato-btn { width: 100%; }
+body .app .foto-plato-btn { min-height: 60px; font-size: 17px; }
+.com-foto-sec { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.com-foto-sec .foto-sec button, .com-foto-sec > button { width: 100%; }
+body .app .com-kcal { font-size: 56px; font-weight: 800; letter-spacing: -0.03em; }
+
+/* Entreno: chips de bloques con scroll horizontal, CTA al alcance */
+body .app .bchips {
+  display: flex; gap: var(--sp-2); overflow-x: auto;
+  padding: var(--sp-2) 0; scrollbar-width: none;
+}
+body .app .bchips::-webkit-scrollbar { display: none; }
+body .app .lect { list-style: none; margin: 0; padding: 0; }
+body .app .lect li { padding: 13px 2px; border-bottom: 1px solid var(--ln); font-size: 16px; }
+.ent-hero { border-bottom: 0 !important; padding-bottom: 0 !important; }
+
+/* Progreso y Ajustes: filas planas, técnico plegado */
+body .app .fila { border-bottom: 1px solid var(--ln); padding: 11px 2px; }
+.aj-tecnico summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+body .app details > summary.tag { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+/* Actividad: métricas protagonistas, pausa ancha */
+body .app .act-cta { min-height: 60px; }
+
+@media (max-width: 360px) {
+  .motivo-t { font-size: 26px; }
+  body .app .inst-lectura { font-size: 54px; }
+  body .app .com-kcal { font-size: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body .app * { animation: none !important; transition: none !important; }
+}
+body.app .turnos{padding:2px 0 14px;border-bottom:1px solid var(--line)}
+body.app .turnos-dias{align-items:center;gap:8px;margin:10px 0}
+body.app .turnos-lista{list-style:none;margin:0;padding:0}
+body.app .turno{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+body.app .turno-txt{flex:1;min-width:0;display:grid;gap:2px}
+body.app .turno-txt b{font-size:17px}
+body.app .turno-txt span{color:var(--muted);font-size:13px}
+body.app .turno.mia .turno-txt span{color:var(--lime)}
+body.app .turno-btn{min-height:52px;padding:0 22px;font-size:16px}
+body.app .turnos-aviso{color:var(--lime);font-weight:700}

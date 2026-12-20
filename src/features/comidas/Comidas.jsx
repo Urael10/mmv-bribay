@@ -389,7 +389,6 @@ function Agregar({base, atajos, plant, usarComida, agregar, libre, nuevo, usarPl
   const [rap, setRap] = useState({nombre: '', kcal: '', p: ''}),
     [rapErr, setRapErr] = useState(''),
     [q, setQ] = useState(''),
-    [cam, setCam] = useState(false),
     [web, setWeb] = useState(null),
     [esc, setEsc] = useState(false),
     [verMas, setVerMas] = useState(false),
@@ -434,7 +433,27 @@ function Agregar({base, atajos, plant, usarComida, agregar, libre, nuevo, usarPl
   }
   return (
     <section>
-      <h3><Icono n="mas" tam={16} className="en-texto" /> Agregar</h3>
+      <h3><Icono n="mas" tam={16} className="en-texto" /> Agregar comida</h3>
+      {/* Rediseño: foto del plato es LA acción principal, visible sin tocar
+          antes ningún ícono. Etiqueta y código quedan secundarios. */}
+      <div className="com-foto-pri">
+        {foto('plato', <><Icono n="plato" tam={20} className="en-texto" /> Foto del plato</>)}
+        <small className="mu">La IA reconoce los alimentos y estima porciones. Revisás y guardás.</small>
+      </div>
+      <div className="row com-foto-sec">
+        {foto('etiqueta', <><Icono n="etiqueta" tam={18} className="en-texto" /> Foto de etiqueta</>, true)}
+        <button
+          type="button"
+          className={'ghost' + (esc ? ' sel' : '')}
+          aria-expanded={esc}
+          onClick={() => setEsc(!esc)}
+        >
+          Escanear código
+        </button>
+      </div>
+      <small className="mu" style={{display: 'block', margin: '6px 0 10px'}}>
+        {avisoIA('comida')}
+      </small>
       <div className="row">
         <input
           className="fx"
@@ -452,50 +471,8 @@ function Agregar({base, atajos, plant, usarComida, agregar, libre, nuevo, usarPl
             if (e.key === 'Enter' && texto && !res.length) buscarWeb()
           }}
         />
-        <button
-          className={esc ? 'sel' : ''}
-          aria-label="Escanear código de barras con la cámara"
-          aria-expanded={esc}
-          onClick={() => {
-            setEsc(!esc)
-            setCam(false)
-          }}
-        >
-          <svg className="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-            <g fill="currentColor">
-              <rect x="3" y="5" width="2" height="14" rx=".4" />
-              <rect x="6.5" y="5" width="1" height="14" rx=".3" />
-              <rect x="9" y="5" width="3" height="14" rx=".4" />
-              <rect x="13.5" y="5" width="1" height="14" rx=".3" />
-              <rect x="16" y="5" width="1.5" height="14" rx=".3" />
-              <rect x="19" y="5" width="2" height="14" rx=".4" />
-            </g>
-          </svg>
-        </button>
-        <button
-          className={cam ? 'sel' : ''}
-          aria-label="Cámara: foto del plato o de una etiqueta"
-          aria-expanded={cam}
-          onClick={() => {
-            setCam(!cam)
-            setEsc(false)
-          }}
-        >
-          <Icono n="camara" />
-        </button>
       </div>
       {esc && <Escaner alLeer={alLeerCodigo} cerrar={() => setEsc(false)} />}
-      {cam && (
-        <div style={{marginTop: 8}}>
-          <div className="row">
-            {foto('plato', <><Icono n="plato" tam={18} className="en-texto" /> Foto del plato</>)}
-            {foto('etiqueta', <><Icono n="etiqueta" tam={18} className="en-texto" /> Foto de etiqueta</>, true)}
-          </div>
-          <small className="mu" style={{display: 'block', marginTop: 6}}>
-            {avisoIA('comida')}
-          </small>
-        </div>
-      )}
       {!texto && (
         <>
           <div className="p95-tabs" role="tablist" aria-label="Atajos para agregar">
@@ -920,9 +897,9 @@ export default function Comidas() {
     setOcupado(false)
   }
   const foto = (m, txt, ghost) => (
-    <label>
+    <label className={ghost ? 'foto-sec' : 'foto-pri'}>
       <button
-        className={ghost ? 'ghost' : ''}
+        className={ghost ? 'ghost' : 'pri foto-plato-btn'}
         disabled={ocupado}
         onClick={e => e.currentTarget.nextSibling.click()}
       >
