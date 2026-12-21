@@ -59,6 +59,9 @@
 //   socio y dispositivo se reverifican con fila fresca (TextFinder en la
 //   columna clave + lectura de esa fila), no con la caché pre-candado;
 //   antifuerza fijo de contrato: 60 escrituras/min por dispositivo.
+// - R9 (Claude r8 B-1): fecha ilegible con datos en Reservas/Espera frena
+//   toda escritura/promoción (NO_DISPONIBLE + evento fecha_ilegible),
+//   nunca subcuenta cupo; parser acepta dd/mm/yy, yyyy/mm/dd y con hora.
 
 // Encabezados: EDICIONES-COPIA.md los agrega a H en Code.gs; acá se
 // completan defensivamente para que pegar este archivo nunca rompa tab()
@@ -427,12 +430,14 @@ function mmvHoraValida_(h) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(h ||
 // por fecha en memoria. Antes: col A + un getRange por bloque contiguo
 // (varias llamadas API dentro del candado si las fechas venían mezcladas).
 function mmvFilasPorFecha_(sh, ancho, pred) {
-  var ult = sh.getLastRow();
-  if (ult < 2) return [];
-  var v = sh.getRange(2, 1, ult - 1, ancho).getDisplayValues(), out = [];
+  var ult = sh.getLastRow(), out = [];
+  out.ilegibles = 0; // R9 B-1: filas con datos y fecha no parseable
+  if (ult < 2) return out;
+  var v = sh.getRange(2, 1, ult - 1, ancho).getDisplayValues();
   for (var i = 0; i < v.length; i++) {
     var f = mmvFechaISO_(v[i][0]);
     if (f && pred(f)) out.push({ fila: i + 2, v: v[i] });
+    else if (!f && v[i].some(function (c) { return String(c == null ? '' : c).trim() !== ''; })) out.ilegibles++;
   }
   return out;
 }
@@ -442,13 +447,14 @@ function mmvCargar_(fechaFoco) {
   var shR = tab('Reservas'), shE = tab('Espera');
   var ultR = shR.getLastRow(), ultE = shE.getLastRow();
   var esFoco = function (f) { return f === fechaFoco; };
-  var reservas = mmvFilasPorFecha_(shR, 4, esFoco).map(function (x) {
+  var filasR = mmvFilasPorFecha_(shR, 4, esFoco), filasE = mmvFilasPorFecha_(shE, 4, esFoco);
+  var reservas = filasR.map(function (x) {
     return {
       fila: x.fila, fecha: fechaFoco, hora: mmvHoraNorm_(x.v[1]), clase: String(x.v[2] || '').trim(),
       id: String(x.v[3] || ''), nombre: '', origen: '', promovida_en: ''
     };
   });
-  var espera = mmvFilasPorFecha_(shE, 4, esFoco).map(function (x) {
+  var espera = filasE.map(function (x) {
     return {
       fila: x.fila, fecha: fechaFoco, hora: mmvHoraNorm_(x.v[1]), clase: String(x.v[2] || '').trim(),
       id: String(x.v[3] || ''), nombre: ''
@@ -460,6 +466,7 @@ function mmvCargar_(fechaFoco) {
   var horasIlegibles = reservas.concat(espera).filter(function (r) { return !mmvHoraValida_(r.hora); }).length;
   return {
     fecha: fechaFoco, hoy: hoy, shR: shR, shE: shE, horasIlegibles: horasIlegibles,
+    fechasIlegibles: (filasR.ilegibles || 0) + (filasE.ilegibles || 0),
     reservas: reservas, espera: espera, socios: socios,
     lastR: ultR, lastE: ultE
   };
@@ -599,7 +606,7 @@ function reconciliarTurno_(fecha, hora, clase, salida, snap) {
   var t = mmvTurnoValido_(fecha, hora, clase);
   if (!t) return 0;
   if (!snap || snap.fecha !== fecha) snap = mmvCargar_(fecha);
-  if (snap.horasIlegibles) return 0; // ronda 4: no promover contando mal el cupo
+  if (snap.horasIlegibles || snap.fechasIlegibles) return 0; // no promover contando mal el cupo
   var cambios = 0;
   var reservados = {};
   mmvReservasTurno_(snap, fecha, hora, clase).forEach(function (r) { reservados[nd(r.id)] = 1; });
@@ -1032,8 +1039,9 @@ function mmvEscritura_(accion, p) {
       // MmvIdempotencia entera: solo la fila propia por TextFinder.
       var idem = mmvIdemPropia_(claveHash);
       var snap = mmvCargar_(turno.fecha);
-      if (snap.horasIlegibles) { // ronda 4: cupo no contable, no se escribe
-        eventos.push({ tipo: 'hora_ilegible', socio: auth.socio.id, detalle: turno.fecha });
+      if (snap.horasIlegibles || snap.fechasIlegibles) { // cupo no contable, no se escribe
+        eventos.push({ tipo: snap.fechasIlegibles ? 'fecha_ilegible' : 'hora_ilegible',
+          socio: auth.socio.id, detalle: turno.fecha + ' fechas=' + (snap.fechasIlegibles || 0) });
         return mmvErrorResp_('NO_DISPONIBLE'); // definitivo: reintentar no arregla la celda
       }
       var propia = idem.propia;
@@ -1291,9 +1299,15 @@ function mmvFechaISO_(v) {
   var t = String(v == null ? '' : v).trim();
   var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
   if (m) return mmvFechaReal_(m[1] + '-' + m[2] + '-' + m[3]) ? m[1] + '-' + m[2] + '-' + m[3] : null;
-  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
+  m = /^(\d{4})\/(\d{1,2})\/(\d{1,2})/.exec(t); // R9: yyyy/mm/dd
   if (m) {
-    var iso = m[3] + '-' + (m[2].length < 2 ? '0' : '') + m[2] + '-' + (m[1].length < 2 ? '0' : '') + m[1];
+    var isoY = m[1] + '-' + (m[2].length < 2 ? '0' : '') + m[2] + '-' + (m[3].length < 2 ? '0' : '') + m[3];
+    return mmvFechaReal_(isoY) ? isoY : null;
+  }
+  m = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})(?:[ T].*)?$/.exec(t); // dd/mm/yyyy, dd/mm/yy, con hora
+  if (m) {
+    var anio = m[3].length === 2 ? '20' + m[3] : m[3];
+    var iso = anio + '-' + (m[2].length < 2 ? '0' : '') + m[2] + '-' + (m[1].length < 2 ? '0' : '') + m[1];
     return mmvFechaReal_(iso) ? iso : null;
   }
   return null;
