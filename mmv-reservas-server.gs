@@ -45,8 +45,15 @@
 //   MMV_RESERVAS_ACTIVA (escritura, nace apagada) + piloto de escritura
 //   MMV_RESERVAS_PILOTO_IDS separada del piloto de lectura. Apagado o
 //   fuera de piloto de escritura = SERVICIO_PAUSADO.
-// - SpreadsheetApp.flush() antes de liberar el candado; eventos y mail de
-//   promovidos fuera del candado.
+// - SpreadsheetApp.flush() UNA vez antes de liberar el candado (tras
+//   cerrar idempotencia); eventos y mail de promovidos fuera del candado.
+// - R7 latencia (batería copia r6: p50 20 s, 6/29 OCUPADO final): la
+//   respuesta de escritura NO trae agenda (agenda_pendiente:true; el
+//   cliente re-consulta mmvTurnos), huérfanos ajenos NO se resuelven en
+//   cada escritura (solo barrido; la promoción la hace reconciliarTurno_
+//   del propio turno y el dueño resuelve su en_proceso al reintentar),
+//   idempotencia propia por TextFinder sin escanear la hoja, y lecturas
+//   dentro del candado acotadas a columnas A:D de Reservas/Espera.
 
 // Encabezados: EDICIONES-COPIA.md los agrega a H en Code.gs; acá se
 // completan defensivamente para que pegar este archivo nunca rompa tab()
@@ -72,21 +79,50 @@ var MMV_IDEM_VIGENCIA_MS = 48 * 3600 * 1000;
 var MMV_IDEM_EDAD_ABANDONO_MS = 2 * 60 * 1000; // F1: un tercero no abandona antes
 var MMV_ESCRITURAS_MAX_MIN = 60; // reintentos OCUPADO no deben quemar el tope // antifuerza de escritura por dispositivo
 var MMV_AVISOS_MAX_FILAS = 200; // tope total de filas de visto (E4/F3)
-var MMV_HUERFANOS_POR_ESCRITURA = 1; // R6: huérfanos no retienen el candado; barrido cierra el resto
+var MMV_HUERFANOS_POR_ESCRITURA = 0; // R7: huérfanos ajenos solo en barrido, nunca en escritura
 var MMV_LOCK_ESPERA_MS = 12000; // R6: cola real medida; cliente corta 20 s y reintenta OCUPADO
 var MMV_IDEM_EDAD_MAX_EJECUTAR_MS = MMV_IDEM_EDAD_ABANDONO_MS; // I2: en_proceso sin efecto más viejo no se ejecuta
 var MMV_PROMO_SEQ_ = 0; // ronda 2: promovida_en única por promoción (aviso nuevo)
 // R6 retención: caché por ejecución (TTL corto) de Socios/Dispositivos/
 // horarios. Se limpia al autenticar cada pedido; dentro del candado se
 // reusa lo leído segundos antes, no se releen hojas enteras.
-var MMV_CACHE_ = { t: 0, socios: null, sociosMap: null, dispositivos: null, turnos: {} };
-function mmvCacheLimpiar_() { MMV_CACHE_ = { t: Date.now(), socios: null, sociosMap: null, dispositivos: null, turnos: {} }; }
-function mmvSocios_() { if (!MMV_CACHE_.socios) MMV_CACHE_.socios = rows('Socios', true); return MMV_CACHE_.socios; }
+var MMV_CACHE_ = { t: 0, socios: null, sociosMap: null, dispositivos: null, turnos: {}, horarios: null };
+function mmvCacheLimpiar_() { MMV_CACHE_ = { t: Date.now(), socios: null, sociosMap: null, dispositivos: null, turnos: {}, horarios: null }; }
+// R7: leer solo las columnas que usa este módulo (Socios trae foto/wa/
+// rutina que no hacen falta y encarecen cada pedido). Rango contiguo
+// 1..columna máxima necesaria según H; si H no declara alguna, rows().
+function mmvLeerColumnas_(hoja, campos) {
+  var enc = H[hoja] || [], max = 0;
+  for (var i = 0; i < campos.length; i++) {
+    var idx = enc.indexOf(campos[i]);
+    if (idx < 0) return rows(hoja, true);
+    if (idx + 1 > max) max = idx + 1;
+  }
+  var sh = tab(hoja), ult = sh.getLastRow();
+  if (ult < 2) return [];
+  var v = sh.getRange(2, 1, ult - 1, max).getDisplayValues(), out = [];
+  for (var f = 0; f < v.length; f++) {
+    if (!v[f][0]) continue;
+    var o = {};
+    campos.forEach(function (c) { o[c] = v[f][enc.indexOf(c)]; });
+    out.push(o);
+  }
+  return out;
+}
+function mmvSocios_() {
+  if (!MMV_CACHE_.socios) MMV_CACHE_.socios = mmvLeerColumnas_('Socios',
+    ['id', 'nombre', 'pin', 'vence', 'correo', 'cumple'].concat(H.Socios.indexOf('baja') >= 0 ? ['baja'] : []));
+  return MMV_CACHE_.socios;
+}
 function mmvSociosMap_() {
   if (!MMV_CACHE_.sociosMap) { var m = {}; mmvSocios_().forEach(function (x) { m[nd(x.id)] = x; }); MMV_CACHE_.sociosMap = m; }
   return MMV_CACHE_.sociosMap;
 }
-function mmvDispositivos_() { if (!MMV_CACHE_.dispositivos) MMV_CACHE_.dispositivos = rows('Dispositivos', true); return MMV_CACHE_.dispositivos; }
+function mmvDispositivos_() {
+  if (!MMV_CACHE_.dispositivos) MMV_CACHE_.dispositivos = mmvLeerColumnas_('Dispositivos',
+    ['dispositivo_id', 'socio_id', 'estado', 'epoca', 'tope_en', 'pin_huella']);
+  return MMV_CACHE_.dispositivos;
+}
 // R6 B3: marcas idempotencia como epoch texto forzado 'e<ms>' (Sheets no
 // lo convierte a fecha). Parse robusto: epoch, ISO, dd/mm/yyyy hh:mm:ss.
 function mmvEpochTexto_(ms) { return 'e' + String(Math.round(ms)); }
@@ -321,30 +357,47 @@ function mmvHoraNorm_(v) {
   return (h < 10 ? '0' : '') + h + ':' + m[2];
 }
 function mmvHoraValida_(h) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(h || '')); }
+// R7: filas cuya columna A (fecha) cumple pred, leyendo solo col A para
+// escanear y `ancho` columnas de las filas que calzan (bloques contiguos).
+function mmvFilasPorFecha_(sh, ancho, pred) {
+  var ult = sh.getLastRow();
+  if (ult < 2) return [];
+  var colA = sh.getRange(2, 1, ult - 1, 1).getDisplayValues(), nums = [];
+  for (var i = 0; i < colA.length; i++) {
+    var f = mmvFechaISO_(colA[i][0]);
+    if (f && pred(f)) nums.push(i + 2);
+  }
+  if (!nums.length) return [];
+  var out = [], ini = nums[0], prev = nums[0];
+  var leerBloque = function (a, b) {
+    var v = sh.getRange(a, 1, b - a + 1, ancho).getDisplayValues();
+    for (var k = 0; k < v.length; k++) out.push({ fila: a + k, v: v[k] });
+  };
+  for (var j = 1; j < nums.length; j++) {
+    if (nums[j] === prev + 1) { prev = nums[j]; continue; }
+    leerBloque(ini, prev); ini = prev = nums[j];
+  }
+  leerBloque(ini, prev);
+  return out;
+}
 function mmvCargar_(fechaFoco) {
   fechaFoco = mmvFechaISO_(fechaFoco) || fechaFoco; // R3
-  var hoy = hoyUY(), hasta = sumaDias(hoy, DIAS_RESERVA);
+  var hoy = hoyUY();
   var shR = tab('Reservas'), shE = tab('Espera');
-  var iOr = H.Reservas.indexOf('origen'), iPr = H.Reservas.indexOf('promovida_en');
-  var vR = shR.getDataRange().getDisplayValues(), reservas = [];
-  for (var i = 1; i < vR.length; i++) {
-    var f = mmvFechaISO_(vR[i][0]); // R3: dd/mm/yyyy cuenta igual que ISO
-    if (!f || (f !== fechaFoco && (f < hoy || f > hasta))) continue;
-    reservas.push({
-      fila: i + 1, fecha: f, hora: mmvHoraNorm_(vR[i][1]), clase: String(vR[i][2] || '').trim(),
-      id: String(vR[i][3] || ''), nombre: String(vR[i][4] || ''),
-      origen: iOr >= 0 ? String(vR[i][iOr] || '') : '',
-      promovida_en: iPr >= 0 ? String(vR[i][iPr] || '') : ''
-    });
-  }
-  var vE = shE.getDataRange().getDisplayValues(), espera = [];
-  for (var j = 1; j < vE.length; j++) {
-    if (mmvFechaISO_(vE[j][0]) !== fechaFoco) continue;
-    espera.push({
-      fila: j + 1, fecha: fechaFoco, hora: mmvHoraNorm_(vE[j][1]), clase: String(vE[j][2] || '').trim(),
-      id: String(vE[j][3] || ''), nombre: String(vE[j][4] || '')
-    });
-  }
+  var ultR = shR.getLastRow(), ultE = shE.getLastRow();
+  var esFoco = function (f) { return f === fechaFoco; };
+  var reservas = mmvFilasPorFecha_(shR, 4, esFoco).map(function (x) {
+    return {
+      fila: x.fila, fecha: fechaFoco, hora: mmvHoraNorm_(x.v[1]), clase: String(x.v[2] || '').trim(),
+      id: String(x.v[3] || ''), nombre: '', origen: '', promovida_en: ''
+    };
+  });
+  var espera = mmvFilasPorFecha_(shE, 4, esFoco).map(function (x) {
+    return {
+      fila: x.fila, fecha: fechaFoco, hora: mmvHoraNorm_(x.v[1]), clase: String(x.v[2] || '').trim(),
+      id: String(x.v[3] || ''), nombre: ''
+    };
+  });
   var socios = mmvSociosMap_();
   // Ronda 4: hora ilegible en la fecha foco (Reservas/Espera) no cuenta
   // como libre ni como ocupada: frena la escritura (ver mmvEscritura_).
@@ -352,7 +405,7 @@ function mmvCargar_(fechaFoco) {
   return {
     fecha: fechaFoco, hoy: hoy, shR: shR, shE: shE, horasIlegibles: horasIlegibles,
     reservas: reservas, espera: espera, socios: socios,
-    lastR: shR.getLastRow(), lastE: shE.getLastRow()
+    lastR: ultR, lastE: ultE
   };
 }
 function mmvReservasTurno_(snap, fecha, hora, clase) {
@@ -408,7 +461,7 @@ function mmvAgregarReserva_(snap, fecha, hora, clase, socio, origen, promovidaEn
   fila[H.Reservas.indexOf('origen')] = origen || '';
   fila[H.Reservas.indexOf('promovida_en')] = promovidaEn || '';
   snap.shR.appendRow(seg(fila));
-  snap.lastR = snap.shR.getLastRow();
+  snap.lastR = snap.lastR + 1; // R7: bajo candado appendRow va tras la última fila conocida
   var obj = {
     fila: snap.lastR, fecha: fecha, hora: hora, clase: clase, id: String(socio.id),
     nombre: String(socio.nombre || ''), origen: origen || '', promovida_en: promovidaEn || ''
@@ -418,7 +471,7 @@ function mmvAgregarReserva_(snap, fecha, hora, clase, socio, origen, promovidaEn
 }
 function mmvAgregarEspera_(snap, fecha, hora, clase, socio) {
   snap.shE.appendRow(seg([fecha, hora, clase, socio.id, socio.nombre, hoyUY() + ' ' + ahoraUY()]));
-  snap.lastE = snap.shE.getLastRow();
+  snap.lastE = snap.lastE + 1;
   var obj = { fila: snap.lastE, fecha: fecha, hora: hora, clase: clase, id: String(socio.id), nombre: String(socio.nombre || '') };
   snap.espera.push(obj);
   return obj;
@@ -439,7 +492,8 @@ function mmvActivo_(v) {
 }
 function mmvTurnosDia_(fecha) {
   if (MMV_CACHE_.turnos[fecha]) return MMV_CACHE_.turnos[fecha];
-  var out = turnosEn(horariosTodos_(), fecha).filter(function (t) {
+  if (!MMV_CACHE_.horarios) MMV_CACHE_.horarios = horariosTodos_(); // R7: 1 lectura por ejecución, no por día
+  var out = turnosEn(MMV_CACHE_.horarios, fecha).filter(function (t) {
     return t.activo === undefined || mmvActivo_(t.activo);
   }).map(function (t) {
     return { hora: mmvHoraNorm_(t.hora), clase: String(t.clase || '').trim(), cupo: Number(t.cupo) || 0 };
@@ -518,7 +572,7 @@ function reconciliarTurno_(fecha, hora, clase, salida, snap) {
     salida.push({ s: s, f: fecha, hora: hora, clase: clase, dia: diaCompleto });
     promovidos++;
   }
-  if (cambios) SpreadsheetApp.flush();
+  // R7: sin flush propio; quien llama flushea una vez (escritura/barrido).
   return promovidos;
 }
 
@@ -660,6 +714,27 @@ function mmvIdemLeer_() {
   }
   return { sh: sh, filas: filas };
 }
+// R7: buscar SOLO la fila propia por clave_hash (TextFinder del lado
+// servidor) en vez de leer MmvIdempotencia entera en cada escritura.
+// Sin TextFinder (simulación vieja) cae a escaneo acotado por columnas.
+function mmvIdemPropia_(claveHash) {
+  var sh = tab('MmvIdempotencia');
+  var filaN = 0;
+  if (typeof sh.createTextFinder === 'function') {
+    var hallada = sh.createTextFinder(claveHash).matchEntireCell(true).findNext();
+    if (hallada) filaN = hallada.getRow();
+  } else {
+    var ult = sh.getLastRow();
+    var colA = ult >= 2 ? sh.getRange(2, 1, ult - 1, 1).getDisplayValues() : [];
+    for (var i = 0; i < colA.length; i++) if (String(colA[i][0]) === claveHash) { filaN = i + 2; break; }
+  }
+  if (!filaN) return { sh: sh, propia: null };
+  var v = sh.getRange(filaN, 1, 1, H.MmvIdempotencia.length).getDisplayValues()[0] || [];
+  if (String(v[0] || '') !== claveHash) return { sh: sh, propia: null }; // se corrió: no es la propia
+  var f = { fila: filaN };
+  H.MmvIdempotencia.forEach(function (k, n) { f[k] = String(v[n] || ''); });
+  return { sh: sh, propia: f };
+}
 function mmvIdemSet_(sh, fila, campo, valor) {
   sh.getRange(fila, H.MmvIdempotencia.indexOf(campo) + 1).setValue(valor);
 }
@@ -759,7 +834,8 @@ function mmvAvisoId_(fecha, hora, clase, promovidaEn) {
 // rows() perdería promovida_en y el aviso derivado no aparecería.
 function mmvReservasCrudas_() {
   var iOr = H.Reservas.indexOf('origen'), iPr = H.Reservas.indexOf('promovida_en');
-  var v = tab('Reservas').getDataRange().getDisplayValues(), out = [];
+  var sh = tab('Reservas'), ult = sh.getLastRow(), ancho = Math.max(4, iOr + 1, iPr + 1);
+  var v = ult >= 2 ? [[]].concat(sh.getRange(2, 1, ult - 1, ancho).getDisplayValues()) : [[]], out = [];
   for (var i = 1; i < v.length; i++) {
     if (!v[i][0]) continue;
     out.push({
@@ -771,13 +847,13 @@ function mmvReservasCrudas_() {
   }
   return out;
 }
-function mmvAvisosDe_(socioId) {
+function mmvAvisosDe_(socioId, crudas) {
   var hoy = hoyUY(), ahora = ahoraUY();
   var vistos = {};
-  rows('MmvAvisos', true).forEach(function (a) {
+  mmvLeerColumnas_('MmvAvisos', ['id', 'socio_id', 'visto_en']).forEach(function (a) {
     if (String(a.socio_id) === String(socioId) && a.visto_en) vistos[String(a.id)] = 1;
   });
-  return mmvReservasCrudas_().filter(function (r) {
+  return (crudas || mmvReservasCrudas_()).filter(function (r) {
     return nd(r.id) === nd(socioId) && String(r.origen || '') === 'espera' && r.promovida_en &&
       (r.fecha > hoy || (r.fecha === hoy && r.hora > ahora));
   }).map(function (r) {
@@ -794,10 +870,25 @@ function mmvAgendaRespuesta_(auth, fecha) {
     if (mmvTurnosDia_(f).length) dias.push(f);
   }
   var fechaOk = dias.indexOf(fecha) >= 0 ? fecha : (dias[0] || hoy);
-  var normFila = function (r) { r.fecha = mmvFechaISO_(r.fecha) || ''; r.hora = mmvHoraNorm_(r.hora); r.clase = String(r.clase || '').trim(); return r; };
-  var todasRes = rows('Reservas').map(normFila);
+  // R7: Reservas solo ventana hoy..hoy+7 (col A + A:H de las que calzan,
+  // sirve turnos/mias/avisos) y Espera solo el día; la historia no viaja.
+  var iOr = H.Reservas.indexOf('origen'), iPr = H.Reservas.indexOf('promovida_en');
+  var crudas = mmvFilasPorFecha_(tab('Reservas'), Math.max(4, iOr + 1, iPr + 1),
+    function (f) { return f >= hoy && f <= hasta; }).map(function (x) {
+    return {
+      fecha: mmvFechaISO_(x.v[0]) || '', hora: mmvHoraNorm_(x.v[1]), clase: String(x.v[2] || ''),
+      id: String(x.v[3] || ''),
+      origen: iOr >= 0 ? String(x.v[iOr] || '') : '',
+      promovida_en: iPr >= 0 ? String(x.v[iPr] || '') : ''
+    };
+  });
+  var todasRes = crudas.map(function (r) {
+    return { fecha: r.fecha, hora: r.hora, clase: String(r.clase || '').trim(), id: r.id };
+  });
   var resDia = todasRes.filter(function (r) { return r.fecha === fechaOk; });
-  var espDia = rows('Espera').map(normFila).filter(function (r) { return r.fecha === fechaOk; });
+  var espDia = mmvFilasPorFecha_(tab('Espera'), 4, function (f) { return f === fechaOk; }).map(function (x) {
+    return { fecha: fechaOk, hora: mmvHoraNorm_(x.v[1]), clase: String(x.v[2] || '').trim(), id: String(x.v[3] || '') };
+  });
   var turnos = mmvTurnosDia_(fechaOk).map(function (t) {
     var ocupan = resDia.filter(function (r) { return r.hora === t.hora && r.clase === t.clase; });
     var fila = espDia.filter(function (r) { return r.hora === t.hora && r.clase === t.clase; });
@@ -822,7 +913,7 @@ function mmvAgendaRespuesta_(auth, fecha) {
     vence: venceISO
   };
   r.socio = { id: String(auth.socio.id), nombre: String(auth.socio.nombre || '') };
-  if (auth.alcance === 'reservas') r.avisos = mmvAvisosDe_(auth.socio.id);
+  if (auth.alcance === 'reservas') r.avisos = mmvAvisosDe_(auth.socio.id, crudas);
   // Renovación como vinculación viva: campo token + vence_en (no
   // tokenRenovado); el cliente lo guarda igual que en mmvRutinaDia.
   var ahoraMs = Date.now(), pl = auth.payload || {};
@@ -837,28 +928,25 @@ function mmvAgendaRespuesta_(auth, fecha) {
   return r;
 }
 
-// Agenda fuera del candado: dentro solo se decide el efecto y se cierra
-// idempotencia; la agenda completa (lecturas de 8 días + Reservas/Espera)
-// se arma al salir, sin retener el candado. Contrato intacto: la
-// respuesta sigue trayendo agenda fresca; si armarla falla, va el estado
-// confirmado con agenda vacía marcada y el cliente reconsulta mmvTurnos.
-function mmvConAgenda_(base, auth, fecha) { return { __mmvAgenda: { base: base, auth: auth, fecha: fecha } }; }
-function mmvResolverAgenda_(respuesta, eventos) {
-  if (!respuesta || !respuesta.__mmvAgenda) return respuesta;
-  var x = respuesta.__mmvAgenda;
-  try { return Object.assign({}, x.base, mmvAgendaRespuesta_(x.auth, x.fecha)); }
-  catch (e) {
-    eventos.push({ tipo: 'agenda_tras_escritura_error', socio: x.auth.socio.id, detalle: x.fecha });
-    return Object.assign({}, x.base, { hoy: hoyUY(), fecha: x.fecha, dias: [], turnos: [], mias: [], agenda_error: true });
-  }
+// R7: la escritura responde SOLO el estado confirmado/error +
+// agenda_pendiente:true y la fecha; la agenda completa (8 días +
+// Reservas/Espera/Avisos) la re-consulta el cliente con mmvTurnos.
+// En la batería r6 armarla en cada respuesta (29 en paralelo) competía
+// por Sheets con quien tenía el candado y disparaba la latencia.
+function mmvConAgenda_(base, auth, fecha) {
+  var r = Object.assign({}, base);
+  r.agenda_pendiente = true;
+  r.fecha = fecha;
+  return r;
 }
 
 // ─── Escritura con idempotencia ───────────────────────────────────────────
 // Precedencia: auth (10) → formato (20) → pausado (30) → LIMITE (40) →
 // candado/OCUPADO (50) → idempotencia (60/61) → núcleo (70…130).
-// Dentro del candado: reverificar → resolver huérfanos ajenos sin
-// ejecutar (D1/F1) → idempotencia propia → reconciliar+núcleo → guardar
-// resultado → flush. Eventos y mail fuera del candado.
+// Dentro del candado: reverificar (caché del pedido) → idempotencia
+// propia (TextFinder) → foto A:D de la fecha → reconciliar+núcleo →
+// guardar resultado → un flush. Huérfanos ajenos: solo barrido (R7).
+// Eventos y mail fuera del candado.
 function mmvEscritura_(accion, p) {
   var auth = mmvAutenticar_(p, 'reservas', true);
   if (auth.error) return mmvErrorResp_(auth.error);
@@ -873,24 +961,21 @@ function mmvEscritura_(accion, p) {
       if (err) return mmvErrorResp_(err);
       var claveHash = mmvClaveHash_(auth.secretos, turno.clave);
       var paramsHash = mmvParamsHash_(auth.secretos, auth.socio.id, accion, turno);
-      var idem = mmvIdemLeer_();
-      var snapCache = {};
-      mmvResolverHuerfanos_(idem, claveHash, MMV_HUERFANOS_POR_ESCRITURA, salida, eventos, snapCache);
-      var snap = snapCache[turno.fecha] || mmvCargar_(turno.fecha);
+      // R7: sin resolver huérfanos ajenos acá (barrido) y sin leer
+      // MmvIdempotencia entera: solo la fila propia por TextFinder.
+      var idem = mmvIdemPropia_(claveHash);
+      var snap = mmvCargar_(turno.fecha);
       if (snap.horasIlegibles) { // ronda 4: cupo no contable, no se escribe
         eventos.push({ tipo: 'hora_ilegible', socio: auth.socio.id, detalle: turno.fecha });
         return mmvErrorResp_('NO_DISPONIBLE'); // definitivo: reintentar no arregla la celda
       }
-      var propia = idem.filas.filter(function (f) { return f.clave_hash === claveHash; })[0] || null;
+      var propia = idem.propia;
       if (propia && mmvEpochMs_(propia.vence_en) <= Date.now()) {
         // Fuera de vigencia (48 h): la clave se trata como nueva. El
         // cliente nunca reusa una clave vieja; el estado natural protege
-        // igual contra duplicar el efecto.
-        // Revalidar identidad antes de borrar (B3 también acá).
-        var vIdem = idem.sh.getDataRange().getDisplayValues();
-        for (var di = 1; di < vIdem.length; di++) {
-          if (String(vIdem[di][0]) === claveHash) { idem.sh.deleteRow(di + 1); break; }
-        }
+        // igual contra duplicar el efecto. Identidad ya revalidada en
+        // mmvIdemPropia_ (clave_hash de esa fila).
+        idem.sh.deleteRow(propia.fila);
         propia = null;
       }
       if (propia) {
@@ -941,8 +1026,11 @@ function mmvEscritura_(accion, p) {
         JSON.stringify({ fecha: turno.fecha, hora: turno.hora, clase: turno.clase }),
         'en_proceso', '', mmvEpochTexto_(ahora.getTime()),
         mmvEpochTexto_(ahora.getTime() + MMV_IDEM_VIGENCIA_MS)]));
+      // R7: sin flush intermedio ni getLastRow: un solo flush al cerrar
+      // (mmvEjecutarNucleo_). Si la ejecución muere antes, en_proceso y
+      // efecto caen juntos y el reintento del dueño resuelve por estado
+      // natural o ejecuta una vez; nunca duplica.
       var filaNueva = idem.sh.getLastRow();
-      SpreadsheetApp.flush(); // en_proceso persistido antes de ejecutar
       return mmvEjecutarNucleo_(accion, auth, turno, snap, idem, filaNueva, salida, eventos);
     });
   } catch (e) {
@@ -953,7 +1041,6 @@ function mmvEscritura_(accion, p) {
     try { console.error('mmvEscritura_ ' + accion + ': ' + String((e && e.stack) || e).slice(0, 400)); } catch (x) {}
     respuesta = mmvErrorResp_('ERROR_INTERNO');
   }
-  respuesta = mmvResolverAgenda_(respuesta, eventos); // agenda fuera del candado
   eventos.forEach(function (ev) { mmvEvento_(ev.tipo, ev.socio, ev.detalle); });
   mmvAvisarSeguro_(salida); // mail fuera del candado, en try (R3)
   return respuesta;
