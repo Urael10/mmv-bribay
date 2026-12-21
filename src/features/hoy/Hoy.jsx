@@ -46,7 +46,7 @@ function Pleg({id, titulo, resumen, abierto, onCambio, children}) {
   )
 }
 
-export default function Hoy({onEmpezar, onComidas, onRutas, pedido}) {
+export default function Hoy({onEmpezar, onComidas, onRutas, onVincular, pedido}) {
   const [h, setH] = useState({fecha: hoy(), agua: 0, sueno: '', calidad: null}),
     [otro, setOtro] = useState(''),
     [videos, setVideos] = useState([]),

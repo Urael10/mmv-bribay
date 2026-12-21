@@ -100,6 +100,13 @@ describe('turnos Bribay: pantalla principal de Hoy', () => {
   it('Turnos va antes que el motivo en Hoy', () => {
     assert.ok(hoy.indexOf('<TurnosBribay') < hoy.indexOf('<MotivoHoy'))
   })
+  it('Hoy recibe onVincular y se lo pasa a Turnos (regresión APK 2026-12-21)', () => {
+    // Sin esto, Hoy revienta al montar con «onVincular is not defined» y la app no abre.
+    assert.match(hoy, /function Hoy\(\{[^}]*\bonVincular\b[^}]*\}\)/)
+    assert.ok(hoy.includes('<TurnosBribay onVincular={onVincular}'))
+    const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+    assert.ok(app.includes("onVincular={() => ir('ajustes')}"))
+  })
   it('confirmación solo con respuesta del servidor, nada optimista', () => {
     assert.ok(comp.includes('La reserva vale cuando Bribay confirma'))
     assert.ok(comp.includes('no se duplica'))
