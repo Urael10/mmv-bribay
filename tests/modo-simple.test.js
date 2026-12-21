@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {modoSimpleActivo, validarIntencion, validarAvisoReserva, cuandoAvisoReserva} from '../src/domain/modoSimple.js'
+import {modoSimpleActivo, validarIntencion, validarAvisoReserva, cuandoAvisoReserva, estadoVencimiento, cuandoAvisoVencimiento, validarAvisoVencimiento, errorLecturaTurnosSimple} from '../src/domain/modoSimple.js'
 import {planRecordatorios, destinoDeAviso, CONFIG_BASE} from '../src/domain/recordatorios.js'
 
 const leer = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')
@@ -48,4 +48,43 @@ test('alcance reducido en código: sin espera en simple, revisar no reenvía, sw
   const app = leer('src/App.jsx')
   assert.match(app, /simple && tab !== 'ajustes'/)
   assert.match(app, /\{!simple && \(/)
+})
+
+test('vencimiento: vencida, por vencer ≤7 días, activa lejos no', () => {
+  assert.equal(estadoVencimiento({estadoCuota:'vencida', vence:'2026-12-20'}, '2026-12-21').estado, 'vencida')
+  assert.equal(estadoVencimiento({estadoCuota:'activa', vence:'2026-12-28'}, '2026-12-21').estado, 'por_vencer')
+  assert.equal(estadoVencimiento({estadoCuota:'activa', vence:'2026-12-21'}, '2026-12-21').dias, 0)
+  assert.equal(estadoVencimiento({estadoCuota:'activa', vence:'2027-01-20'}, '2026-12-21'), null)
+  assert.equal(estadoVencimiento(null, '2026-12-21'), null)
+})
+
+test('cuándo avisar vencimiento: vencida mañana 10, por vencer 3 días antes 10', () => {
+  const vencida = estadoVencimiento({estadoCuota:'vencida', vence:'2026-12-20'}, '2026-12-21')
+  assert.equal(cuandoAvisoVencimiento(vencida, AHORA, '2026-12-21'), new Date(2026,11,22,10).getTime())
+  const porVencer = estadoVencimiento({estadoCuota:'activa', vence:'2026-12-28'}, '2026-12-21')
+  assert.equal(cuandoAvisoVencimiento(porVencer, AHORA, '2026-12-21'), new Date(2026,11,25,10).getTime())
+  const cerca = estadoVencimiento({estadoCuota:'activa', vence:'2026-12-23'}, '2026-12-21')
+  assert.equal(cuandoAvisoVencimiento(cerca, new Date(2026,11,21,9).getTime(), '2026-12-21'), new Date(2026,11,21,10).getTime())
+  assert.equal(validarAvisoVencimiento('{}'), null)
+})
+
+test('plan incluye vencimiento sin pisar reserva; destino hoy', () => {
+  const plan = planRecordatorios({config: CONFIG_BASE, ahoraMs: AHORA, hoy: '2026-12-21',
+    reserva: {fecha:'2026-12-21', hora:'18:00', clase:'F Cross'},
+    vencimiento: {estado:'vencida', vence:'2026-12-20', cuando:new Date(2026,11,22,10).getTime()}})
+  assert.deepEqual(plan.map(x=>x.tipo), ['reserva','vencimiento'])
+  assert.deepEqual(destinoDeAviso('vencimiento'), {tab:'hoy', accion:null})
+})
+
+test('error lectura simple nunca habla de reserva; días compactos y cuadro en código', () => {
+  for (const c of ['RED','TIMEOUT','SERVICIO_PAUSADO','NO_AUTORIZADO',undefined])
+    assert.ok(!/reserva no se confirmó/i.test(errorLecturaTurnosSimple(c)), String(c))
+  assert.match(errorLecturaTurnosSimple('SERVICIO_PAUSADO'), /Reservas aún no disponibles/)
+  const turnos = leer('src/features/bribay/TurnosBribay.jsx')
+  assert.match(turnos, /simple-vencimiento/)
+  assert.match(turnos, /El pago en la app se está preparando/)
+  assert.match(turnos, /errorLecturaTurnosSimple\(e\?\.codigo\)/)
+  const css = leer('src/redisenio.css')
+  assert.match(css, /\.turnos-dias\{display:flex;flex-wrap:nowrap;overflow-x:auto/)
+  assert.match(css, /\.simple \.turnos-dias button \{ min-height: 46px; font-size: 16px; \}/)
 })

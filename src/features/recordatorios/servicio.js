@@ -3,7 +3,7 @@ import {db, hoy, cfg, setCfg} from '../../data/db.js'
 import {notificaciones} from '../../platform/notificaciones.js'
 import {CLAVE_CFG, normalizarConfig, hayActivos, planRecordatorios} from '../../domain/recordatorios.js'
 import {sumaDias} from '../../domain/stats.js'
-import {CLAVE_AVISO_RESERVA, validarAvisoReserva} from '../../domain/modoSimple.js'
+import {CLAVE_AVISO_RESERVA, validarAvisoReserva, CLAVE_AVISO_VENCIMIENTO, validarAvisoVencimiento} from '../../domain/modoSimple.js'
 import {EVENTO_BACKUP, EVENTO_RESTAURADO} from '../../data/backup.js'
 
 // Entrega 41 (v0.42.0) · recordatorios (Entrega 42: suma el backup semanal): une la base (hábitos), la configuración (localStorage) y las notificaciones
@@ -30,7 +30,8 @@ export const reprogramar = (notif = notificaciones) =>
     if (!notif.disponible()) return {ok: false, motivo: 'no-disponible'}
     const config = leerConfig()
     const reserva = validarAvisoReserva(cfg(CLAVE_AVISO_RESERVA))
-    if (!hayActivos(config) && !reserva) {
+    const vencimiento = validarAvisoVencimiento(cfg(CLAVE_AVISO_VENCIMIENTO))
+    if (!hayActivos(config) && !reserva && !vencimiento) {
       if (localStorage.getItem('mv_' + MARCA) === '1') {
         const r = await notif.cancelarTodo()
         if (r.ok) localStorage.removeItem('mv_' + MARCA)
@@ -45,7 +46,8 @@ export const reprogramar = (notif = notificaciones) =>
       habitos: await habitosRecientes(),
       metaAgua: +cfg('meta', 2500),
       ultimoBackup: cfg('backup') || null, // el día en que hiciste el backup no se avisa de nuevo
-      reserva // aviso 30 min antes: el plan de hábitos no lo pisa
+      reserva, // aviso 30 min antes: el plan de hábitos no lo pisa
+      vencimiento // recordatorio de mensualidad: tampoco lo pisa
     })
     const r = await notif.programar(plan)
     if (r.ok && r.n) setCfg(MARCA, '1')

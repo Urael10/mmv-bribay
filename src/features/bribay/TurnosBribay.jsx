@@ -12,7 +12,7 @@ import {
 } from '../../services/bribay'
 import {sumaDias} from '../../domain/stats'
 import {hoy, cfg, setCfg} from '../../data/db'
-import {CLAVE_INTENCION, CLAVE_AVISO_RESERVA, validarIntencion, validarAvisoReserva, cuandoAvisoReserva} from '../../domain/modoSimple'
+import {CLAVE_INTENCION, CLAVE_AVISO_RESERVA, CLAVE_AVISO_VENCIMIENTO, validarIntencion, validarAvisoReserva, cuandoAvisoReserva, estadoVencimiento, cuandoAvisoVencimiento, validarAvisoVencimiento, errorLecturaTurnosSimple} from '../../domain/modoSimple'
 import {notificaciones} from '../../platform/notificaciones'
 import {reprogramar} from '../recordatorios/servicio'
 
@@ -41,13 +41,14 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
     [aviso, setAviso] = useState(''),
     [confirmar, setConfirmar] = useState(null), // simple: {accion, t} esperando Sí/Volver
     [pendiente, setPendiente] = useState(() => (simple ? validarIntencion(cfg(CLAVE_INTENCION)) : null)),
-    [revisada, setRevisada] = useState(false)
+    [revisada, setRevisada] = useState(false),
+    [avisoRenovar, setAvisoRenovar] = useState('')
   const claves = useRef({}) // idempotencia por intención: reintentar no duplica
 
   const cargar = useCallback(
-    async f => {
+    async (f, {silencioso = false} = {}) => {
       setCargando(true)
-      setError('')
+      if (!silencioso) setError('')
       try {
         const d = await turnosBribay(f)
         setDatos(d)
@@ -55,13 +56,15 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
         setFecha(d.fecha || f)
         return true
       } catch (e) {
-        setError(e?.message || 'No pude leer los turnos de Bribay.')
+        // Simple: error de LECTURA fiel, nunca afirma sobre una reserva no intentada.
+        if (!silencioso)
+          setError(simple ? errorLecturaTurnosSimple(e?.codigo) : e?.message || 'No pude leer los turnos de Bribay.')
         return false
       } finally {
         setCargando(false)
       }
     },
-    []
+    [simple, onDatos]
   )
   useEffect(() => {
     if (vinculado && !datosIniciales) cargar(hoy())
@@ -127,7 +130,7 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
         if (previa) await cargar(fechaTurno)
         claves.current[claveAccion] = {clave: claveIdempotencia(accion, fechaTurno, t.hora, t.clase), creada: Date.now()}
       }
-      intencion = {accion, fechaTurno: fechaTurno, hora: t.hora, clase: t.clase,
+      intencion = {accion, fecha: fechaTurno, hora: t.hora, clase: t.clase,
         clave: claves.current[claveAccion].clave, creada: claves.current[claveAccion].creada}
     }
     if (simple && pendiente && pendiente.clave !== intencion.clave) {
@@ -144,11 +147,11 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
       const fn = accion === 'reservar' ? reservarTurnoBribay
         : accion === 'cancelar' ? cancelarTurnoBribay
         : accion === 'espera' ? anotarEsperaBribay : salirEsperaBribay
-      const r = await fn({fechaTurno: fechaTurno, hora: t.hora, clase: t.clase, clave: intencion.clave})
+      const r = await fn({fecha: fechaTurno, hora: t.hora, clase: t.clase, clave: intencion.clave})
       delete claves.current[claveAccion]
       if (simple) borrarIntencion()
       if (r.turnos?.length || r.mias) {
-        setDatos(d => ({...(d || {}), ...r, fechaTurno: fechaTurno}))
+        setDatos(d => ({...(d || {}), ...r, fecha: fechaTurno}))
         onDatos?.(r)
       }
       let extra = ''
@@ -175,9 +178,8 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
         if (simple) borrarIntencion()
       }
       const indeterminado = e?.codigo === 'RED' || e?.codigo === 'TIMEOUT'
-      const reconsulto = await cargar(fechaTurno)
-      if (reconsulto)
-        setError(
+      await cargar(fechaTurno, {silencioso: true}) // estado fiel; el error de la acción manda
+      setError(
           indeterminado
             ? 'No se confirmó: la respuesta se perdió. Verificá el estado abajo; si reintentás, no se duplica.'
             : e?.message || 'No se confirmó. Reintentá: no se duplica.'
@@ -205,17 +207,62 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [datos, revisada])
 
+  // Recordatorio de vencimiento: se guarda el instante absoluto una vez (no se
+  // corre cada apertura) y se programa solo si el permiso ya está concedido.
+  const evVenc = simple ? estadoVencimiento(datos, datos?.hoy || hoy()) : null
+  useEffect(() => {
+    if (!simple || !datos) return
+    const hoyF = datos.hoy || hoy()
+    const ev = estadoVencimiento(datos, hoyF)
+    const previo = validarAvisoVencimiento(cfg(CLAVE_AVISO_VENCIMIENTO))
+    if (!ev) {
+      if (previo) {
+        try { localStorage.removeItem('mv_' + CLAVE_AVISO_VENCIMIENTO) } catch { /* idem */ }
+        if (notificaciones.disponible())
+          notificaciones.permiso().then(pm => pm === 'granted' && reprogramar())
+      }
+      return
+    }
+    if (previo && previo.estado === ev.estado && previo.vence === ev.vence && previo.cuando > Date.now()) return
+    const cuando = cuandoAvisoVencimiento(ev, Date.now(), hoyF)
+    if (!cuando) return
+    try { setCfg(CLAVE_AVISO_VENCIMIENTO, JSON.stringify({estado: ev.estado, vence: ev.vence, cuando})) } catch { return }
+    if (notificaciones.disponible())
+      notificaciones.permiso().then(pm => pm === 'granted' && reprogramar())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [simple, datos?.estadoCuota, datos?.vence])
+  const tocarRenovar = async () => {
+    let extra = ''
+    if (notificaciones.disponible()) {
+      const pm = await notificaciones.pedirPermiso()
+      if (pm === 'granted') { await reprogramar(); extra = ' Te dejamos un recordatorio en el teléfono.' }
+    }
+    setAvisoRenovar('El pago en la app se está preparando; renovala en el gimnasio por ahora.' + extra)
+  }
+
   const dias = (datos?.dias?.length ? datos.dias : Array.from({length: 8}, (_, i) => sumaDias(hoy(), i))).slice(0, 8) // 7 días como Bribay (DIAS_RESERVA=7)
   const vencida = datos?.estadoCuota === 'vencida'
   return (
     <section className="turnos" aria-label="Reservar tu turno en Bribay">
+      {simple && evVenc && (
+        <div className="simple-vencimiento" role="alert">
+          <b>{evVenc.estado === 'vencida'
+            ? 'Mensualidad vencida'
+            : `Tu mensualidad vence el ${evVenc.vence.slice(8, 10)}/${evVenc.vence.slice(5, 7)}`}</b>
+          <p>{evVenc.estado === 'vencida'
+            ? `Venció${evVenc.vence ? ` el ${evVenc.vence.slice(8, 10)}/${evVenc.vence.slice(5, 7)}` : ''}. Podés ver tu rutina y los videos igual; para reservar turno, renovala.`
+            : 'Renovala antes de que venza para no quedarte sin reservar tu turno.'}</p>
+          <button type="button" className="pri" onClick={tocarRenovar}>Renovar</button>
+          {avisoRenovar && <p role="status">{avisoRenovar}</p>}
+        </div>
+      )}
       <span className="motivo-k">Tu turno en Bribay</span>
       <h2 className="motivo-t">
         {datos?.mias?.length
           ? `Tenés turno: ${datos.mias[0].clase} ${datos.mias[0].hora}`
           : 'Reservá tu turno'}
       </h2>
-      {vencida && (
+      {vencida && !simple && (
         <p className="warn" role="alert">
           Tu mensualidad está vencida{datos.vence ? ` (venció ${datos.vence.slice(8, 10)}/${datos.vence.slice(5, 7)})` : ''}.
           Renovala en el gimnasio para poder reservar.
@@ -237,6 +284,8 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
             {etiquetaDia(f, datos?.hoy || hoy())}
           </button>
         ))}
+      </div>
+      <div className="turnos-actualizar">
         <button type="button" className="ghost mini" disabled={cargando} onClick={() => cargar(fecha)}>
           <Icono n="repetir" tam={16} className="en-texto" /> {cargando ? 'Leyendo…' : 'Actualizar'}
         </button>

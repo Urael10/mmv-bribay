@@ -212,7 +212,7 @@ describe('turnos Bribay: F1 intención caducada', () => {
   it('pantalla: descarta la clave, reconsulta mmvTurnos y clave nueva solo al tocar', () => {
     const comp = readFileSync(new URL('../src/features/bribay/TurnosBribay.jsx', import.meta.url), 'utf8')
     assert.match(comp, /const DEFINITIVOS = \[[^\]]*'INTENCION_CADUCADA'/)
-    assert.ok(comp.includes('await cargar(fechaTurno)'))
+    assert.ok(comp.includes('await cargar(fechaTurno, {silencioso: true})'))
     // Sin clave previa guardada, actuar genera una nueva: intención explícita.
     assert.ok(comp.includes('claves.current[claveAccion] = {clave: claveIdempotencia('))
   })

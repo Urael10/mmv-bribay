@@ -2,7 +2,7 @@ import {sumaDias} from './stats.js'
 import {checkinHecho} from './checkin.js'
 import {habitualNoche, parseHora} from './sueno.js'
 import {aguaEsperada} from './senales.js'
-import {cuandoAvisoReserva, validarAvisoReserva} from './modoSimple.js'
+import {cuandoAvisoReserva, validarAvisoReserva, validarAvisoVencimiento} from './modoSimple.js'
 
 // Entrega 51 (v0.52.0): el agua «al ritmo»: un aviso de agua de HOY se saltea si lo ya tomado alcanza para lo que se
 // esperaría a la hora de ese aviso (`aguaAlRitmo`).
@@ -120,7 +120,7 @@ const instante = (f, min) => {
  * @param {string|null} p.ultimoBackup instante (ISO) del último backup: el día en que lo hiciste no se te vuelve a avisar
  * @returns {{id:number, cuando:number, tipo:string, titulo:string, cuerpo:string}[]}
  */
-export function planRecordatorios({config, ahoraMs, hoy, habitos = [], metaAgua = 0, ultimoBackup = null, reserva = null}) {
+export function planRecordatorios({config, ahoraMs, hoy, habitos = [], metaAgua = 0, ultimoBackup = null, reserva = null, vencimiento = null}) {
   const cfg = normalizarConfig(config),
     fila = (habitos || []).find(h => h?.fecha === hoy),
     out = []
@@ -131,6 +131,14 @@ export function planRecordatorios({config, ahoraMs, hoy, habitos = [], metaAgua 
     const r = validarAvisoReserva(reserva)
     out.push({tipo: 'reserva', cuando: avisoReserva, titulo: 'Tu turno en Bribay', cuerpo: `Hoy ${r.hora} · ${r.clase}. Empieza en 30 minutos.`})
   }
+  // Recordatorio de mensualidad: tampoco lo pisa el plan de hábitos.
+  const av = validarAvisoVencimiento(vencimiento)
+  if (av && av.cuando > ahoraMs)
+    out.push({tipo: 'vencimiento', cuando: av.cuando,
+      titulo: av.estado === 'vencida' ? 'Mensualidad vencida' : 'Tu mensualidad vence pronto',
+      cuerpo: av.estado === 'vencida'
+        ? 'Renovala en Bribay para volver a reservar tu turno.'
+        : `Vence el ${av.vence.slice(8,10)}/${av.vence.slice(5,7)}. Renovala en Bribay para no quedarte sin turno.`})
   if (!hayActivos(cfg)) { out.sort((x, y) => x.cuando - y.cuando); return out.map((o, n) => ({id: n + 1, ...o})) }
   const futuro = ms => ms > ahoraMs
   const habitual = cfg.acostarte.on ? habitualNoche(habitos, hoy) : null
@@ -217,6 +225,8 @@ export function destinoDeAviso(tipo) {
       return {tab: 'hoy', accion: 'sueno'}
     case 'backup':
       return {tab: 'ajustes', accion: 'backup'}
+    case 'vencimiento':
+      return {tab: 'hoy', accion: null}
     case 'reserva':
       return {tab: 'hoy', accion: null}
     default:
