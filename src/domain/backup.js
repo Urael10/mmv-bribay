@@ -22,7 +22,8 @@ export const AJUSTES = [
   'orden_hoy', // propuesta 9,5: acceso GPS primero en Hoy
   'descanso_emom', // propuesta 9,5: descanso EMOM adaptable
   'porcion_aprende', // propuesta 9,5: porción habitual del historial
-  'paso_manana' // propuesta 9,5: paso guardado para mañana (JSON fecha+texto)
+  'paso_manana', // propuesta 9,5: paso guardado para mañana (JSON fecha+texto)
+  'modo_simple' // preferencia de pantalla; aviso_reserva e intencion_turno NO viajan (transitorios)
 ]
 
 export const diasDesde = (iso, ahora = Date.now()) => {

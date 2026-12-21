@@ -3,6 +3,7 @@ import {db, hoy, cfg, setCfg} from '../../data/db.js'
 import {notificaciones} from '../../platform/notificaciones.js'
 import {CLAVE_CFG, normalizarConfig, hayActivos, planRecordatorios} from '../../domain/recordatorios.js'
 import {sumaDias} from '../../domain/stats.js'
+import {CLAVE_AVISO_RESERVA, validarAvisoReserva} from '../../domain/modoSimple.js'
 import {EVENTO_BACKUP, EVENTO_RESTAURADO} from '../../data/backup.js'
 
 // Entrega 41 (v0.42.0) · recordatorios (Entrega 42: suma el backup semanal): une la base (hábitos), la configuración (localStorage) y las notificaciones
@@ -28,7 +29,8 @@ export const reprogramar = (notif = notificaciones) =>
   enCola(async () => {
     if (!notif.disponible()) return {ok: false, motivo: 'no-disponible'}
     const config = leerConfig()
-    if (!hayActivos(config)) {
+    const reserva = validarAvisoReserva(cfg(CLAVE_AVISO_RESERVA))
+    if (!hayActivos(config) && !reserva) {
       if (localStorage.getItem('mv_' + MARCA) === '1') {
         const r = await notif.cancelarTodo()
         if (r.ok) localStorage.removeItem('mv_' + MARCA)
@@ -42,10 +44,12 @@ export const reprogramar = (notif = notificaciones) =>
       hoy: hoy(),
       habitos: await habitosRecientes(),
       metaAgua: +cfg('meta', 2500),
-      ultimoBackup: cfg('backup') || null // el día en que hiciste el backup no se avisa de nuevo
+      ultimoBackup: cfg('backup') || null, // el día en que hiciste el backup no se avisa de nuevo
+      reserva // aviso 30 min antes: el plan de hábitos no lo pisa
     })
     const r = await notif.programar(plan)
     if (r.ok && r.n) setCfg(MARCA, '1')
+    else if (r.ok) localStorage.removeItem('mv_' + MARCA)
     return r
   })
 

@@ -2,6 +2,7 @@ import {sumaDias} from './stats.js'
 import {checkinHecho} from './checkin.js'
 import {habitualNoche, parseHora} from './sueno.js'
 import {aguaEsperada} from './senales.js'
+import {cuandoAvisoReserva, validarAvisoReserva} from './modoSimple.js'
 
 // Entrega 51 (v0.52.0): el agua «al ritmo»: un aviso de agua de HOY se saltea si lo ya tomado alcanza para lo que se
 // esperaría a la hora de ese aviso (`aguaAlRitmo`).
@@ -119,11 +120,18 @@ const instante = (f, min) => {
  * @param {string|null} p.ultimoBackup instante (ISO) del último backup: el día en que lo hiciste no se te vuelve a avisar
  * @returns {{id:number, cuando:number, tipo:string, titulo:string, cuerpo:string}[]}
  */
-export function planRecordatorios({config, ahoraMs, hoy, habitos = [], metaAgua = 0, ultimoBackup = null}) {
+export function planRecordatorios({config, ahoraMs, hoy, habitos = [], metaAgua = 0, ultimoBackup = null, reserva = null}) {
   const cfg = normalizarConfig(config),
     fila = (habitos || []).find(h => h?.fecha === hoy),
     out = []
-  if (!hayActivos(cfg) || !Number.isFinite(ahoraMs) || !/^\d{4}-\d{2}-\d{2}$/.test(String(hoy))) return out
+  if (!Number.isFinite(ahoraMs) || !/^\d{4}-\d{2}-\d{2}$/.test(String(hoy))) return out
+  // Aviso de reserva (30 min antes): va aunque los recordatorios de hábitos estén apagados.
+  const avisoReserva = cuandoAvisoReserva(reserva, ahoraMs)
+  if (avisoReserva) {
+    const r = validarAvisoReserva(reserva)
+    out.push({tipo: 'reserva', cuando: avisoReserva, titulo: 'Tu turno en Bribay', cuerpo: `Hoy ${r.hora} · ${r.clase}. Empieza en 30 minutos.`})
+  }
+  if (!hayActivos(cfg)) { out.sort((x, y) => x.cuando - y.cuando); return out.map((o, n) => ({id: n + 1, ...o})) }
   const futuro = ms => ms > ahoraMs
   const habitual = cfg.acostarte.on ? habitualNoche(habitos, hoy) : null
   const aguaListos = (+fila?.agua || 0) >= (+metaAgua || Infinity) // meta alcanzada hoy: no se insiste con el agua
@@ -209,6 +217,8 @@ export function destinoDeAviso(tipo) {
       return {tab: 'hoy', accion: 'sueno'}
     case 'backup':
       return {tab: 'ajustes', accion: 'backup'}
+    case 'reserva':
+      return {tab: 'hoy', accion: null}
     default:
       return null
   }

@@ -11,7 +11,10 @@ import {
   claveIdempotencia
 } from '../../services/bribay'
 import {sumaDias} from '../../domain/stats'
-import {hoy} from '../../data/db'
+import {hoy, cfg, setCfg} from '../../data/db'
+import {CLAVE_INTENCION, CLAVE_AVISO_RESERVA, validarIntencion, validarAvisoReserva, cuandoAvisoReserva} from '../../domain/modoSimple'
+import {notificaciones} from '../../platform/notificaciones'
+import {reprogramar} from '../recordatorios/servicio'
 
 // Función principal (Cooper, 2026-12-19): reservar el turno desde MMV.
 // Primer bloque de Hoy. Reglas: cupo real del servidor, confirmación solo con
@@ -28,14 +31,17 @@ const etiquetaDia = (f, hoyF) =>
 // servidor es 48 h; reusarla tras una respuesta definitiva no aporta nada).
 const DEFINITIVOS = ['SIN_CUPO', 'CUOTA_VENCIDA', 'YA_TIENE_TURNO', 'TURNO_PASADO', 'NO_DISPONIBLE', 'ESPERA_LLENA', 'HAY_CUPO', 'PARAMETROS_INVALIDOS', 'CLAVE_REUTILIZADA', 'INTENCION_CADUCADA', 'NO_AUTORIZADO']
 
-export default function TurnosBribay({onVincular, datosIniciales = null, onDatos}) {
+export default function TurnosBribay({onVincular, datosIniciales = null, onDatos, simple = false}) {
   const vinculado = estadoBribay().vinculado
   const [datos, setDatos] = useState(datosIniciales),
     [fecha, setFecha] = useState(datosIniciales?.fecha || hoy()),
     [cargando, setCargando] = useState(false),
     [ocupado, setOcupado] = useState(''), // clave del turno en curso
     [error, setError] = useState(''),
-    [aviso, setAviso] = useState('')
+    [aviso, setAviso] = useState(''),
+    [confirmar, setConfirmar] = useState(null), // simple: {accion, t} esperando Sí/Volver
+    [pendiente, setPendiente] = useState(() => (simple ? validarIntencion(cfg(CLAVE_INTENCION)) : null)),
+    [revisada, setRevisada] = useState(false)
   const claves = useRef({}) // idempotencia por intención: reintentar no duplica
 
   const cargar = useCallback(
@@ -76,56 +82,100 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
       </section>
     )
 
-  const actuar = async (accion, t) => {
-    const id = `${fecha}|${t.hora}|${t.clase}`
-    const claveAccion = accion + ':' + id
-    const previa = claves.current[claveAccion]
-    const turnoMs = new Date(`${fecha}T${t.hora}:00`).getTime()
-    if (!previa || Date.now() - previa.creada > 24 * 3600 * 1000 || Date.now() > turnoMs) {
-      if (previa) await cargar(fecha) // clave vencida: estado fiel antes de una intención nueva
-      claves.current[claveAccion] = {clave: claveIdempotencia(accion, fecha, t.hora, t.clase), creada: Date.now()}
-    }
-    setOcupado(id)
-    setError('')
-    setAviso('')
+  const borrarIntencion = () => {
+    try { localStorage.removeItem('mv_' + CLAVE_INTENCION) } catch { /* sin almacenamiento */ }
+    setPendiente(null); setRevisada(false)
+  }
+  const guardarIntencion = intencion => {
     try {
-      const fn =
-        accion === 'reservar'
-          ? reservarTurnoBribay
-          : accion === 'cancelar'
-            ? cancelarTurnoBribay
-            : accion === 'espera'
-              ? anotarEsperaBribay
-              : salirEsperaBribay
-      const r = await fn({fecha, hora: t.hora, clase: t.clase, clave: claves.current[claveAccion].clave})
+      setCfg(CLAVE_INTENCION, JSON.stringify(intencion))
+      if (cfg(CLAVE_INTENCION) !== JSON.stringify(intencion)) return false
+    } catch { return false }
+    setPendiente(intencion); setRevisada(false)
+    return true
+  }
+  // Aviso local 30 min antes: solo con reserva confirmada por el servidor.
+  const avisoTrasReserva = async (fechaUso, t) => {
+    const reserva = {fecha: fechaUso, hora: t.hora, clase: t.clase}
+    try { setCfg(CLAVE_AVISO_RESERVA, JSON.stringify(reserva)) } catch { /* tarjeta lo declara abajo */ }
+    if (!notificaciones.disponible())
+      return ' El aviso 30 minutos antes funciona solo en la app Android.'
+    if (!cuandoAvisoReserva(reserva, Date.now()))
+      return ' Como falta menos de 30 minutos, no se programa aviso.'
+    const permiso = await notificaciones.pedirPermiso()
+    if (permiso !== 'granted') return ' Sin permiso de notificaciones no habrá aviso.'
+    await reprogramar()
+    return ' Te avisamos 30 minutos antes.'
+  }
+  const avisoTrasCancelacion = async (fechaUso, t) => {
+    const r = validarAvisoReserva(cfg(CLAVE_AVISO_RESERVA))
+    if (r && r.fecha === fechaUso && r.hora === t.hora && r.clase === t.clase) {
+      try { localStorage.removeItem('mv_' + CLAVE_AVISO_RESERVA) } catch { /* idem */ }
+      if (notificaciones.disponible()) await reprogramar()
+    }
+  }
+
+  const actuar = async (accion, t, fechaUso = fecha, intencionPrevia = null) => {
+    const fechaTurno = fechaUso
+    const id = `${fechaTurno}|${t.hora}|${t.clase}`
+    const claveAccion = accion + ':' + id
+    let intencion = intencionPrevia
+    if (!intencion) {
+      const previa = claves.current[claveAccion]
+      const turnoMs = new Date(`${fechaTurno}T${t.hora}:00`).getTime()
+      if (!previa || Date.now() - previa.creada > 24 * 3600 * 1000 || Date.now() > turnoMs) {
+        if (previa) await cargar(fechaTurno)
+        claves.current[claveAccion] = {clave: claveIdempotencia(accion, fechaTurno, t.hora, t.clase), creada: Date.now()}
+      }
+      intencion = {accion, fechaTurno: fechaTurno, hora: t.hora, clase: t.clase,
+        clave: claves.current[claveAccion].clave, creada: claves.current[claveAccion].creada}
+    }
+    if (simple && pendiente && pendiente.clave !== intencion.clave) {
+      setError('Primero resolvé el intento sin confirmar de arriba (Revisar, Reintentar o Descartar).')
+      return
+    }
+    // Simple: intención persistida ANTES de enviar; si no se pudo guardar, no se envía.
+    if (simple && !guardarIntencion(intencion)) {
+      setError('No pude guardar el intento en este teléfono, así que no lo envié. Liberá espacio y probá de nuevo.')
+      return
+    }
+    setOcupado(id); setError(''); setAviso(''); setConfirmar(null)
+    try {
+      const fn = accion === 'reservar' ? reservarTurnoBribay
+        : accion === 'cancelar' ? cancelarTurnoBribay
+        : accion === 'espera' ? anotarEsperaBribay : salirEsperaBribay
+      const r = await fn({fechaTurno: fechaTurno, hora: t.hora, clase: t.clase, clave: intencion.clave})
       delete claves.current[claveAccion]
+      if (simple) borrarIntencion()
       if (r.turnos?.length || r.mias) {
-        setDatos(d => ({...(d || {}), ...r, fecha}))
+        setDatos(d => ({...(d || {}), ...r, fechaTurno: fechaTurno}))
         onDatos?.(r)
       }
+      let extra = ''
+      if (accion === 'reservar' && ['reservado', 'ya_reservado'].includes(r.estado)) extra = await avisoTrasReserva(fechaTurno, t)
+      if (accion === 'cancelar' && ['cancelado', 'ya_cancelado'].includes(r.estado)) await avisoTrasCancelacion(fechaTurno, t)
       setAviso(
-        r.repetido
+        (r.repetido
           ? `Ya estaba confirmado por Bribay: ${t.clase} ${t.hora}. Estado actual mostrado abajo, sin duplicar.`
           : r.estado === 'ya_reservado'
           ? `Ya tenías reservado ${t.clase} ${t.hora}. No se duplicó nada.`
           : accion === 'reservar'
-            ? `Reservado: ${t.clase} ${t.hora} (${etiquetaDia(fecha, datos?.hoy || hoy())}). Confirmado por Bribay.`
+            ? `Reservado: ${t.clase} ${t.hora} (${etiquetaDia(fechaTurno, datos?.hoy || hoy())}). Confirmado por Bribay.`
             : accion === 'cancelar'
               ? `Reserva cancelada: ${t.clase} ${t.hora}.`
               : r.estado === 'ya_en_espera'
               ? 'Ya estabas en la lista de espera de ese turno. No se duplicó nada.'
               : accion === 'espera'
                 ? 'Anotado en lista de espera. Si se libera un lugar entrás solo y te avisamos al abrir la app.'
-                : 'Saliste de la lista de espera.'
+                : 'Saliste de la lista de espera.') + extra
       )
     } catch (e) {
-      // Definitiva (incluida INTENCION_CADUCADA, F1): clave descartada; una
-      // clave nueva nace solo si el socio toca de nuevo (intención explícita).
-      // Indeterminada (red/timeout/no JSON) u OCUPADO/LIMITE/PAUSADO: la
-      // clave queda y el reintento no duplica.
-      if (DEFINITIVOS.includes(e?.codigo)) delete claves.current[claveAccion]
+      if (DEFINITIVOS.includes(e?.codigo)) {
+        delete claves.current[claveAccion]
+        if (simple) borrarIntencion()
+      }
       const indeterminado = e?.codigo === 'RED' || e?.codigo === 'TIMEOUT'
-      const reconsulto = await cargar(fecha) // reconsulta mmvTurnos: estado fiel antes de mostrar el error
+      const reconsulto = await cargar(fechaTurno)
       if (reconsulto)
         setError(
           indeterminado
@@ -136,6 +186,24 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
       setOcupado('')
     }
   }
+
+  // Revisar SOLO reconsulta (nunca reenvía): si la reserva ya figura, la intención se cierra.
+  const revisarPendiente = async () => {
+    if (!pendiente) return
+    const ok = await cargar(pendiente.fecha)
+    setFecha(pendiente.fecha)
+    if (!ok) return
+    setRevisada(true)
+  }
+  useEffect(() => {
+    if (!simple || !pendiente || !revisada || !datos) return
+    const mia = (datos.mias || []).some(m => m.fecha === pendiente.fecha && m.hora === pendiente.hora && m.clase === pendiente.clase)
+    if (pendiente.accion === 'reservar' && mia) {
+      borrarIntencion()
+      setAviso('Tu reserva ya estaba confirmada por Bribay. No se duplicó nada.')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [datos, revisada])
 
   const dias = (datos?.dias?.length ? datos.dias : Array.from({length: 8}, (_, i) => sumaDias(hoy(), i))).slice(0, 8) // 7 días como Bribay (DIAS_RESERVA=7)
   const vencida = datos?.estadoCuota === 'vencida'
@@ -199,6 +267,34 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
           <Icono n="check" tam={16} className="en-texto" /> {aviso}
         </p>
       )}
+      {simple && pendiente && !ocupado && (
+        <div className="simple-confirmar" role="region" aria-label="Intento sin confirmar">
+          <p><b>Quedó un intento sin confirmar:</b> {pendiente.accion === 'reservar' ? 'reservar' : 'cancelar'} {pendiente.clase} {pendiente.hora} ({etiquetaDia(pendiente.fecha, datos?.hoy || hoy())}).</p>
+          <p className="mu">Revisar solo consulta a Bribay, no manda nada de nuevo.</p>
+          <div className="row">
+            <button type="button" className="pri" disabled={cargando} onClick={revisarPendiente}>Revisar mi reserva</button>
+            <button type="button" className="ghost" onClick={() => actuar(pendiente.accion, {hora: pendiente.hora, clase: pendiente.clase}, pendiente.fecha, pendiente)}>
+              {pendiente.accion === 'reservar' ? 'Reintentar reserva' : 'Reintentar cancelación'}
+            </button>
+            {revisada && (
+              <button type="button" className="ghost" onClick={() => { borrarIntencion(); setAviso('Intento descartado. El estado de arriba es el de Bribay.') }}>
+                Descartar intento
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {simple && confirmar && (
+        <div className="simple-confirmar" role="region" aria-label="Confirmar">
+          <p><b>{confirmar.accion === 'reservar'
+            ? `¿Reservás ${confirmar.t.clase} ${confirmar.t.hora} (${etiquetaDia(fecha, datos?.hoy || hoy())})?`
+            : `¿Cancelás tu turno ${confirmar.t.clase} ${confirmar.t.hora}?`}</b></p>
+          <div className="row">
+            <button type="button" className="pri" onClick={() => actuar(confirmar.accion, confirmar.t)}>Sí</button>
+            <button type="button" className="ghost" onClick={() => setConfirmar(null)}>Volver</button>
+          </div>
+        </div>
+      )}
       {!datos && cargando && <p className="mu">Leyendo turnos y cupos de Bribay…</p>}
       {datos && !datos.turnos.length && (
         <p className="mu">No hay clases {etiquetaDia(fecha, datos.hoy).toLowerCase()}. Probá mañana.</p>
@@ -225,7 +321,7 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
                 </span>
               </div>
               {t.mia && !t.pasado ? (
-                <button type="button" className="ghost" disabled={enCurso} onClick={() => actuar('cancelar', t)}>
+                <button type="button" className="ghost" disabled={enCurso} onClick={() => (simple ? setConfirmar({accion: 'cancelar', t}) : actuar('cancelar', t))}>
                   {enCurso ? 'Cancelando…' : 'Cancelar'}
                 </button>
               ) : !t.pasado && t.libres > 0 ? (
@@ -233,7 +329,7 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
                   type="button"
                   className="pri turno-btn"
                   disabled={enCurso || vencida}
-                  onClick={() => actuar('reservar', t)}
+                  onClick={() => (simple ? setConfirmar({accion: 'reservar', t}) : actuar('reservar', t))}
                 >
                   {enCurso ? 'Reservando…' : 'Reservar'}
                 </button>
@@ -241,6 +337,8 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
                 <button type="button" className="ghost" disabled={enCurso} onClick={() => actuar('salir', t)}>
                   {enCurso ? '…' : 'Salir de espera'}
                 </button>
+              ) : !t.pasado && simple ? (
+                <span className="mu">Sin cupo: elegí otro horario.</span>
               ) : !t.pasado ? (
                 <button
                   type="button"

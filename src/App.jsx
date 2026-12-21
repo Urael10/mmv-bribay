@@ -14,6 +14,8 @@ import {notificaciones} from './platform/notificaciones'
 import {destinoDeAviso} from './domain/recordatorios'
 import {accionAtras, OVERLAYS_QUE_BLOQUEAN} from './domain/navegacion'
 import AvisoGrabacion from './features/actividad/AvisoGrabacion'
+import ModoSimple from './features/simple/ModoSimple'
+import {EVENTO_MODO_SIMPLE, leerModoSimple} from './domain/modoSimple'
 
 const TABS = [
   ['hoy', 'Hoy', 'hoy'],
@@ -32,13 +34,19 @@ export default function App() {
     [subProgreso, setSubProgreso] = useState(undefined),
     [pedido, setPedido] = useState({accion: null, n: 0}), // qué abrir en Hoy al tocar un aviso (sube con cada toque)
     [aAjustes, setAAjustes] = useState(null), // qué mostrar en Ajustes al tocar un aviso («backup»)
-    [enLinea, setEnLinea] = useState(() => navigator.onLine !== false)
+    [enLinea, setEnLinea] = useState(() => navigator.onLine !== false),
+    [simple, setSimple] = useState(leerModoSimple)
   useEffect(() => {
     buscarActualizacion().then(r => r?.nueva && setNueva(true))
   }, [])
   // Entrega 28: las pantallas pesadas se bajan aparte; unos segundos después de abrir se precargan
   // en segundo plano para que anden sin conexión (ver src/ui/pantallas.js).
   useEffect(() => precargarEnSegundoPlano(), [])
+  useEffect(() => {
+    const alCambiar = e => setSimple(e.detail === true)
+    addEventListener(EVENTO_MODO_SIMPLE, alCambiar)
+    return () => removeEventListener(EVENTO_MODO_SIMPLE, alCambiar)
+  }, [])
   useEffect(() => {
     const on = () => setEnLinea(true),
       off = () => setEnLinea(false)
@@ -170,8 +178,12 @@ export default function App() {
         </p>
       )}
       <AvisoGrabacion onVolver={() => ir('hoy')} />
-      {tab !== 'entreno' && <BarraReloj onAbrir={() => ir('entreno')} />}
+      {!simple && tab !== 'entreno' && <BarraReloj onAbrir={() => ir('entreno')} />}
       <main className={tab === 'hoy' || tab === 'entreno' || tab === 'comidas' || tab === 'progreso' ? 'plano' : undefined}>
+        {simple && tab !== 'ajustes' && tab !== 'priv' ? (
+          <ModoSimple onVincular={() => ir('ajustes')} />
+        ) : (
+          <>
         <div hidden={tab !== 'hoy'}>
           <Hoy
             onEmpezar={() => ir('entreno')}
@@ -188,7 +200,10 @@ export default function App() {
         {tab === 'priv' && (
           <Pantalla clave="priv" nombre="esta pantalla" onSalir={() => setTab(previa)} />
         )}
+          </>
+        )}
       </main>
+      {!simple && (
       <nav>
         {TABS.map(([k, n, ic]) => (
           <button
@@ -202,6 +217,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      )}
     </div>
   )
 }

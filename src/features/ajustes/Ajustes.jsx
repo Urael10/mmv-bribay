@@ -11,6 +11,7 @@ import {INFO, fechaBuild, buscarActualizacion, actualizarAhora} from '../../vers
 import Icono from '../../ui/Icono'
 import Recordatorios from '../recordatorios/Recordatorios'
 import SeccionBribay from '../bribay/SeccionBribay'
+import {CLAVE_MODO_SIMPLE, EVENTO_MODO_SIMPLE, modoSimpleActivo} from '../../domain/modoSimple'
 import {nivel as nivelFb, guardarNivel, sentir, confeti} from '../../services/feedback'
 import {NIVELES} from '../../domain/feedback'
 import {gpsNativo} from '../../platform/gpsNativo'
@@ -540,6 +541,26 @@ function Instrumento() {
   )
 }
 
+function ModoSimpleAjuste() {
+  const [on, setOn] = useState(() => modoSimpleActivo(cfg(CLAVE_MODO_SIMPLE)))
+  const cambiar = () => {
+    const v = !on
+    setOn(v)
+    setCfg(CLAVE_MODO_SIMPLE, v ? '1' : '0')
+    window.dispatchEvent(new CustomEvent(EVENTO_MODO_SIMPLE, {detail: v}))
+  }
+  return (
+    <section aria-label="Modo simple">
+      <h3>Modo simple</h3>
+      <p>Solo reservar tu turno, ver la rutina, videos y ayuda. Podés salir cuando quieras desde acá; no borra ningún dato.</p>
+      <button type="button" role="switch" aria-checked={on} className="simple-switch" onClick={cambiar}>
+        <span>{on ? 'Modo simple activado' : 'Activar modo simple'}</span>
+        <span aria-hidden="true" className={'simple-switch-pista' + (on ? ' on' : '')}><span className="simple-switch-bola" /></span>
+      </button>
+    </section>
+  )
+}
+
 export default function Ajustes({onVersion, irA}) {
   const [k, setK] = useState(cfg('key')),
     [m, setM] = useState(cfg('modelo', 'gemini-3.8-flash')),
@@ -563,6 +584,7 @@ export default function Ajustes({onVersion, irA}) {
         <p className="motivo-d">Bribay, avisos, mapa sin conexión y tu copia de seguridad, en ese orden.</p>
       </section>
       <SeccionBribay />
+      <ModoSimpleAjuste />
       <Recordatorios />
       <MapaRutas />
       <Perfil />

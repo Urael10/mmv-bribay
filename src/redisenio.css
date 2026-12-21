@@ -169,3 +169,22 @@ body.app .turno-txt span{color:var(--muted);font-size:13px}
 body.app .turno.mia .turno-txt span{color:var(--lime)}
 body.app .turno-btn{min-height:52px;padding:0 22px;font-size:16px}
 body.app .turnos-aviso{color:var(--lime);font-weight:700}
+
+/* Modo simple: blancos grandes, texto de acción ≥17px, 360px sin scroll horizontal */
+.simple { max-width: 100%; overflow-x: hidden; }
+.simple section { padding: 14px 0; border-bottom: 1px solid var(--ln); }
+.simple button, .simple .simple-video, .simple summary { min-height: 52px; font-size: 17px; }
+.simple .turno button, .simple .turnos-dias button { min-height: 52px; font-size: 17px; }
+.simple-lista { list-style: none; margin: 0; padding: 0; }
+.simple-lista li { padding: 8px 0; font-size: 17px; overflow-wrap: anywhere; }
+.simple-video { display: flex; align-items: center; }
+.simple-busca { display: grid; gap: 6px; font-size: 17px; margin: 10px 0; }
+.simple-busca input { min-height: 52px; font-size: 17px; width: 100%; box-sizing: border-box; }
+.simple details summary { display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.simple-confirmar { border: 1px solid var(--ac); border-radius: 12px; padding: 12px; margin: 10px 0; }
+.simple-confirmar button { min-height: 52px; font-size: 17px; }
+.simple-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; font-size: 17px; }
+.simple-switch-pista { flex: none; width: 56px; height: 32px; border-radius: 999px; border: 1px solid var(--ln); display: flex; align-items: center; padding: 2px; box-sizing: border-box; }
+.simple-switch-pista.on { background: var(--ac); }
+.simple-switch-bola { width: 26px; height: 26px; border-radius: 50%; background: var(--mu); }
+.simple-switch-pista.on .simple-switch-bola { margin-left: auto; background: var(--bg); }
