@@ -54,6 +54,11 @@
 //   del propio turno y el dueño resuelve su en_proceso al reintentar),
 //   idempotencia propia por TextFinder sin escanear la hoja, y lecturas
 //   dentro del candado acotadas a columnas A:D de Reservas/Espera.
+// - R8 (Claude r7 8,2): mmvFilasPorFecha_ hace UNA sola lectura del rango
+//   A:ancho y filtra en memoria (sin col A + bloques); dentro del candado
+//   socio y dispositivo se reverifican con fila fresca (TextFinder en la
+//   columna clave + lectura de esa fila), no con la caché pre-candado;
+//   antifuerza fijo de contrato: 60 escrituras/min por dispositivo.
 
 // Encabezados: EDICIONES-COPIA.md los agrega a H en Code.gs; acá se
 // completan defensivamente para que pegar este archivo nunca rompa tab()
@@ -77,7 +82,7 @@ function mmvDependenciasOk_() {
 var MMV_RESERVAS_VERSION_CONTRATO = 1;
 var MMV_IDEM_VIGENCIA_MS = 48 * 3600 * 1000;
 var MMV_IDEM_EDAD_ABANDONO_MS = 2 * 60 * 1000; // F1: un tercero no abandona antes
-var MMV_ESCRITURAS_MAX_MIN = 60; // reintentos OCUPADO no deben quemar el tope // antifuerza de escritura por dispositivo
+var MMV_ESCRITURAS_MAX_MIN = 60; // R8 contrato fijo: 60 escrituras/min por dispositivo (reintentos OCUPADO incluidos)
 var MMV_AVISOS_MAX_FILAS = 200; // tope total de filas de visto (E4/F3)
 var MMV_HUERFANOS_POR_ESCRITURA = 0; // R7: huérfanos ajenos solo en barrido, nunca en escritura
 var MMV_LOCK_ESPERA_MS = 12000; // R6: cola real medida; cliente corta 20 s y reintenta OCUPADO
@@ -109,9 +114,14 @@ function mmvLeerColumnas_(hoja, campos) {
   }
   return out;
 }
+function mmvCamposSocio_() {
+  return ['id', 'nombre', 'pin', 'vence', 'correo', 'cumple'].concat(H.Socios.indexOf('baja') >= 0 ? ['baja'] : []);
+}
+function mmvCamposDispositivo_() {
+  return ['dispositivo_id', 'socio_id', 'estado', 'epoca', 'tope_en', 'pin_huella'];
+}
 function mmvSocios_() {
-  if (!MMV_CACHE_.socios) MMV_CACHE_.socios = mmvLeerColumnas_('Socios',
-    ['id', 'nombre', 'pin', 'vence', 'correo', 'cumple'].concat(H.Socios.indexOf('baja') >= 0 ? ['baja'] : []));
+  if (!MMV_CACHE_.socios) MMV_CACHE_.socios = mmvLeerColumnas_('Socios', mmvCamposSocio_());
   return MMV_CACHE_.socios;
 }
 function mmvSociosMap_() {
@@ -119,9 +129,50 @@ function mmvSociosMap_() {
   return MMV_CACHE_.sociosMap;
 }
 function mmvDispositivos_() {
-  if (!MMV_CACHE_.dispositivos) MMV_CACHE_.dispositivos = mmvLeerColumnas_('Dispositivos',
-    ['dispositivo_id', 'socio_id', 'estado', 'epoca', 'tope_en', 'pin_huella']);
+  if (!MMV_CACHE_.dispositivos) MMV_CACHE_.dispositivos = mmvLeerColumnas_('Dispositivos', mmvCamposDispositivo_());
   return MMV_CACHE_.dispositivos;
+}
+// R8 B3: fila FRESCA por clave, sin caché. TextFinder acotado a la
+// columna clave (no a toda la hoja: un valor igual en otra columna no
+// calza) + lectura de esa única fila. Si TextFinder no está o no halla
+// (formato numérico distinto), escaneo solo de la columna clave.
+// Devuelve null si la fila ya no existe (revocación/baja en vuelo).
+function mmvFilaFresca_(hoja, campoClave, valor, campos) {
+  var enc = H[hoja] || [], iClave = enc.indexOf(campoClave);
+  if (iClave < 0) return null;
+  var max = 0;
+  campos.forEach(function (c) { var i = enc.indexOf(c); if (i + 1 > max) max = i + 1; });
+  var sh = tab(hoja), ult = sh.getLastRow();
+  if (ult < 2) return null;
+  var buscado = String(valor == null ? '' : valor).trim();
+  var calza = function (v) {
+    var t = String(v == null ? '' : v).trim();
+    return t === buscado || (t && buscado && nd(t) === nd(buscado) && /^\d+$/.test(nd(buscado)));
+  };
+  var filaN = 0, rangoClave = sh.getRange(2, iClave + 1, ult - 1, 1);
+  if (typeof rangoClave.createTextFinder === 'function') {
+    try {
+      var hallada = rangoClave.createTextFinder(buscado).matchEntireCell(true).findNext();
+      if (hallada) filaN = hallada.getRow();
+    } catch (e) { filaN = 0; }
+  }
+  if (!filaN) {
+    var col = rangoClave.getDisplayValues();
+    for (var i = 0; i < col.length; i++) if (calza(col[i][0])) { filaN = i + 2; break; }
+  }
+  if (!filaN) return null;
+  var v = sh.getRange(filaN, 1, 1, max).getDisplayValues()[0] || [];
+  if (!calza(v[iClave])) return null; // se corrió entre finder y lectura
+  var o = {};
+  campos.forEach(function (c) { o[c] = v[enc.indexOf(c)]; });
+  return o;
+}
+function mmvCacheReemplazar_(lista, campoClave, fresco) {
+  if (!lista || !fresco) return;
+  for (var i = 0; i < lista.length; i++) {
+    if (String(lista[i][campoClave]) === String(fresco[campoClave])) { lista[i] = fresco; return; }
+  }
+  lista.push(fresco);
 }
 // R6 B3: marcas idempotencia como epoch texto forzado 'e<ms>' (Sheets no
 // lo convierte a fecha). Parse robusto: epoch, ISO, dd/mm/yyyy hh:mm:ss.
@@ -152,7 +203,7 @@ var MMV_PRECEDENCIA = {
   NO_AUTORIZADO: 10,          // auth/alcance/adulto/dispositivo/pin_huella/época/tope
   PARAMETROS_INVALIDOS: 20,   // v≠1 o formato de clave/parámetros
   SERVICIO_PAUSADO: 30,       // interruptores o fuera del piloto de escritura
-  LIMITE: 40,                 // antifuerza 20/min (el cliente no reintenta solo)
+  LIMITE: 40,                 // antifuerza 60/min por dispositivo (contrato R8; sin reintento auto)
   OCUPADO: 50,                // candado estricto no conseguido en LOCK_MS
   CLAVE_REUTILIZADA: 60,      // misma clave, otros parámetros
   INTENCION_CADUCADA: 61,     // F1: dueño reintenta tras 'abandonada'
@@ -201,7 +252,14 @@ var MMV_CONTRATO_FILAS = (function () {
   });
   return filas;
 })();
-var MMV_CONTRATO = { version: MMV_RESERVAS_VERSION_CONTRATO, filas: MMV_CONTRATO_FILAS };
+var MMV_CONTRATO = {
+  version: MMV_RESERVAS_VERSION_CONTRATO,
+  antifuerza: {
+    max_escrituras_por_minuto: MMV_ESCRITURAS_MAX_MIN, // 60, fijo R8
+    ventana: 'minuto_fijo', alcance: 'dispositivo', reintentable: 'misma_clave'
+  },
+  filas: MMV_CONTRATO_FILAS
+};
 function mmvContratoFila_(accion, resultado) {
   for (var i = 0; i < MMV_CONTRATO_FILAS.length; i++) {
     var f = MMV_CONTRATO_FILAS[i];
@@ -275,8 +333,9 @@ function mmvAutenticar_(p, alcanceRequerido, escritura) {
   if (!mmvReverificarDispositivo_(auth)) return { error: 'NO_AUTORIZADO' };
   return auth;
 }
-function mmvReverificarDispositivo_(auth) {
-  var disp = mmvDispositivos_().filter(function (x) { return String(x.dispositivo_id) === String(auth.did); })[0];
+function mmvReverificarDispositivo_(auth, dispFresco) {
+  var disp = dispFresco !== undefined ? dispFresco :
+    mmvDispositivos_().filter(function (x) { return String(x.dispositivo_id) === String(auth.did); })[0];
   if (!disp || String(disp.socio_id) !== String(auth.socio.id)) return false;
   if (disp.estado !== 'activo' || Number(disp.epoca) !== auth.payload.ep) return false;
   auth.topeMs = Date.parse(disp.tope_en);
@@ -284,20 +343,27 @@ function mmvReverificarDispositivo_(auth) {
   if (!iguales(String(disp.pin_huella || ''), mmvPinHuella_(auth.secretos.token, auth.socio.id, auth.socio.pin))) return false;
   return true;
 }
-// Dentro del candado: socio/dispositivo frescos + interruptores. Una
-// revocación que aterriza con la escritura ya en vuelo no la corta (usa
-// otro candado, declarado en el informe E3); ninguna escritura NUEVA pasa
-// tras la revocación porque esta reverificación la frena.
+// Dentro del candado (R8 B3): socio y dispositivo con FILA FRESCA leída
+// tras tomar el candado (mmvFilaFresca_), nunca la caché de la
+// autenticación previa: una revocación/baja/cambio de PIN que aterrizó
+// mientras este pedido esperaba el candado frena la escritura acá.
+// La fila fresca reemplaza la entrada en caché para que la foto del
+// núcleo (mmvCargar_/sociosMap) tampoco use datos viejos del propio socio.
 function mmvReverificarEnCandado_(auth, escritura) {
-  var socio = mmvSocios_().filter(function (s) { return String(s.id) === String(auth.socio.id); })[0] || null;
+  var socio = mmvFilaFresca_('Socios', 'id', auth.socio.id, mmvCamposSocio_());
   if (!socio || socio.baja || !esAdultoConfirmado_(socio.cumple, hoyUY())) return 'NO_AUTORIZADO';
   auth.socio = socio;
-  if (!mmvReverificarDispositivo_(auth)) return 'NO_AUTORIZADO';
+  mmvCacheReemplazar_(MMV_CACHE_.socios, 'id', socio);
+  if (MMV_CACHE_.sociosMap) MMV_CACHE_.sociosMap[nd(socio.id)] = socio;
+  var disp = mmvFilaFresca_('Dispositivos', 'dispositivo_id', auth.did, mmvCamposDispositivo_());
+  mmvCacheReemplazar_(MMV_CACHE_.dispositivos, 'dispositivo_id', disp);
+  if (!mmvReverificarDispositivo_(auth, disp)) return 'NO_AUTORIZADO';
   if (mmvPausado_(auth, escritura)) return 'SERVICIO_PAUSADO';
   return null;
 }
 
-// Antifuerza de escrituras: 20/min por dispositivo (CacheService, ventana
+// Antifuerza de escrituras: 60/min por dispositivo (contrato R8, ver
+// MMV_CONTRATO.antifuerza; CacheService, ventana
 // fija por minuto; el contador no es atómico y la caché puede desalojar:
 // defensa en profundidad, igual que el canje). Las lecturas no cuentan.
 // Si la caché falla se sigue sin contador (falla abierta declarada).
@@ -357,27 +423,17 @@ function mmvHoraNorm_(v) {
   return (h < 10 ? '0' : '') + h + ':' + m[2];
 }
 function mmvHoraValida_(h) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(h || '')); }
-// R7: filas cuya columna A (fecha) cumple pred, leyendo solo col A para
-// escanear y `ancho` columnas de las filas que calzan (bloques contiguos).
+// R8 B1: UNA sola lectura del rango A:ancho (A:D en escritura) y filtro
+// por fecha en memoria. Antes: col A + un getRange por bloque contiguo
+// (varias llamadas API dentro del candado si las fechas venían mezcladas).
 function mmvFilasPorFecha_(sh, ancho, pred) {
   var ult = sh.getLastRow();
   if (ult < 2) return [];
-  var colA = sh.getRange(2, 1, ult - 1, 1).getDisplayValues(), nums = [];
-  for (var i = 0; i < colA.length; i++) {
-    var f = mmvFechaISO_(colA[i][0]);
-    if (f && pred(f)) nums.push(i + 2);
+  var v = sh.getRange(2, 1, ult - 1, ancho).getDisplayValues(), out = [];
+  for (var i = 0; i < v.length; i++) {
+    var f = mmvFechaISO_(v[i][0]);
+    if (f && pred(f)) out.push({ fila: i + 2, v: v[i] });
   }
-  if (!nums.length) return [];
-  var out = [], ini = nums[0], prev = nums[0];
-  var leerBloque = function (a, b) {
-    var v = sh.getRange(a, 1, b - a + 1, ancho).getDisplayValues();
-    for (var k = 0; k < v.length; k++) out.push({ fila: a + k, v: v[k] });
-  };
-  for (var j = 1; j < nums.length; j++) {
-    if (nums[j] === prev + 1) { prev = nums[j]; continue; }
-    leerBloque(ini, prev); ini = prev = nums[j];
-  }
-  leerBloque(ini, prev);
   return out;
 }
 function mmvCargar_(fechaFoco) {
@@ -719,10 +775,21 @@ function mmvIdemLeer_() {
 // Sin TextFinder (simulación vieja) cae a escaneo acotado por columnas.
 function mmvIdemPropia_(claveHash) {
   var sh = tab('MmvIdempotencia');
-  var filaN = 0;
-  if (typeof sh.createTextFinder === 'function') {
-    var hallada = sh.createTextFinder(claveHash).matchEntireCell(true).findNext();
-    if (hallada) filaN = hallada.getRow();
+  var filaN = 0, ultIdem = sh.getLastRow();
+  var rangoClave = ultIdem >= 2 ? sh.getRange(2, 1, ultIdem - 1, 1) : null;
+  if (rangoClave && typeof rangoClave.createTextFinder === 'function') {
+    // R8: finder acotado a la columna clave_hash; un hash igual dentro de
+    // params_json/resultado_json de otra fila no puede calzar.
+    var finderOk = true;
+    try {
+      var hallada = rangoClave.createTextFinder(claveHash).matchEntireCell(true).findNext();
+      if (hallada) filaN = hallada.getRow();
+    } catch (e) { finderOk = false; }
+    if (finderOk && !filaN) return { sh: sh, propia: null }; // TextFinder manda: sin escaneo
+    if (!finderOk) { // finder roto: escaneo acotado col A
+      var colF = rangoClave.getDisplayValues();
+      for (var j = 0; j < colF.length; j++) if (String(colF[j][0]) === claveHash) { filaN = j + 2; break; }
+    }
   } else {
     var ult = sh.getLastRow();
     var colA = ult >= 2 ? sh.getRange(2, 1, ult - 1, 1).getDisplayValues() : [];
@@ -870,7 +937,7 @@ function mmvAgendaRespuesta_(auth, fecha) {
     if (mmvTurnosDia_(f).length) dias.push(f);
   }
   var fechaOk = dias.indexOf(fecha) >= 0 ? fecha : (dias[0] || hoy);
-  // R7: Reservas solo ventana hoy..hoy+7 (col A + A:H de las que calzan,
+  // R8: Reservas solo ventana hoy..hoy+7 (una lectura A:H, filtro en memoria;
   // sirve turnos/mias/avisos) y Espera solo el día; la historia no viaja.
   var iOr = H.Reservas.indexOf('origen'), iPr = H.Reservas.indexOf('promovida_en');
   var crudas = mmvFilasPorFecha_(tab('Reservas'), Math.max(4, iOr + 1, iPr + 1),
@@ -943,8 +1010,8 @@ function mmvConAgenda_(base, auth, fecha) {
 // ─── Escritura con idempotencia ───────────────────────────────────────────
 // Precedencia: auth (10) → formato (20) → pausado (30) → LIMITE (40) →
 // candado/OCUPADO (50) → idempotencia (60/61) → núcleo (70…130).
-// Dentro del candado: reverificar (caché del pedido) → idempotencia
-// propia (TextFinder) → foto A:D de la fecha → reconciliar+núcleo →
+// Dentro del candado: reverificar fila fresca socio/dispositivo → idempotencia
+// propia (TextFinder col A) → foto A:D una lectura → reconciliar+núcleo →
 // guardar resultado → un flush. Huérfanos ajenos: solo barrido (R7).
 // Eventos y mail fuera del candado.
 function mmvEscritura_(accion, p) {
