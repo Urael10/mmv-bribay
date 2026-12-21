@@ -1,4 +1,5 @@
-import {useState, useEffect, useSyncExternalStore} from 'react'
+import {useState, useEffect, useSyncExternalStore, useRef} from 'react'
+import {registrarOrden, puedeReordenar} from '../../domain/entrenoActivo'
 import {festejarEntreno} from '../../services/feedback'
 import Biblioteca from '../biblioteca/Biblioteca'
 import Icono from '../../ui/Icono'
@@ -260,7 +261,10 @@ export default function Entreno() {
   }, [fx])
   useSyncExternalStore(suscribir, version) // se redibuja cuando cambia el reloj
   const activo = estado()
-  const save = n => {
+  const sesionRef = useRef(null)
+  const save = n0 => {
+    const n = n0 && !n0.sessionId ? {...n0, sessionId: 's' + Date.now().toString(36)} : n0
+    sesionRef.current = n
     setS(n)
     if (!n) {
       setCorregir(false)
@@ -272,6 +276,15 @@ export default function Entreno() {
     else localStorage.removeItem('mv_sesion')
   }
   const up = (i, p) => save({...s, bloques: s.bloques.map((b, j) => (j === i ? {...b, ...p} : b))})
+  // Flush inmediato al ocultar/cerrar/pausar: no perder el último ajuste.
+  useEffect(() => {
+    const flush = () => { try { if (sesionRef.current) localStorage.setItem('mv_sesion', JSON.stringify(sesionRef.current)) } catch {} }
+    const vis = () => { if (document.visibilityState === 'hidden') flush() }
+    document.addEventListener('visibilitychange', vis)
+    window.addEventListener('pagehide', flush)
+    window.addEventListener('blur', flush)
+    return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', flush); window.removeEventListener('blur', flush) }
+  }, [])
   const run = async x => {
     if (!cfg('key')) return setMsg('Cargá tu clave de IA en Ajustes')
     setFx(x)
@@ -345,7 +358,7 @@ export default function Entreno() {
     iniciarReloj(b, i, {adaptable: emomAdaptable})
     setMini(false)
   }
-  if (activo && !mini) return <Timer onCerrar={cerrarTimer} onMinimizar={() => setMini(true)} />
+  if (activo && !mini) return <Timer onCerrar={cerrarTimer} onMinimizar={() => setMini(true)} sesion={s} guardarSesion={save} />
   const agregarAlBloque = (i, nombre) =>
     save({...s, bloques: s.bloques.map((x, k) => (k === i ? agregarEjercicio(x, nombre) : x))})
   if (biblio)
@@ -769,7 +782,7 @@ export default function Entreno() {
             </button>
             {(b.ejercicios || []).filter(x => x.trim()).length > 1 && (
               <details>
-                <summary className="tag">Cambiar el orden{b.tipo === 'emom' ? ' (uno por minuto)' : ''}</summary>
+                <summary className="tag">Orden de comienzo{b.tipo === 'emom' ? ' (uno por minuto)' : ''}</summary>
                 {(b.ejercicios || []).map(
                   (e, j) =>
                     e.trim() && (
@@ -782,7 +795,7 @@ export default function Entreno() {
                             className="ghost mini"
                             aria-label={`Subir ${e.replace(/[*?]/g, '').trim()}`}
                             disabled={j === 0}
-                            onClick={() => save({...s, bloques: s.bloques.map((x, k) => (k === i ? moverEjercicio(x, j, -1) : x))})}
+                            onClick={() => { if (!puedeReordenar(b.tipo, !!activo)) return; const bs = s.bloques.map((x, k) => (k === i ? moverEjercicio(x, j, -1) : x)); save(registrarOrden({...s, bloques: bs}, i, bs[i].ejercicios)) }}
                           >
                             <Icono n="flecha-arriba" tam={18} />
                           </button>
@@ -790,7 +803,7 @@ export default function Entreno() {
                             className="ghost mini"
                             aria-label={`Bajar ${e.replace(/[*?]/g, '').trim()}`}
                             disabled={j === (b.ejercicios || []).length - 1}
-                            onClick={() => save({...s, bloques: s.bloques.map((x, k) => (k === i ? moverEjercicio(x, j, 1) : x))})}
+                            onClick={() => { if (!puedeReordenar(b.tipo, !!activo)) return; const bs = s.bloques.map((x, k) => (k === i ? moverEjercicio(x, j, 1) : x)); save(registrarOrden({...s, bloques: bs}, i, bs[i].ejercicios)) }}
                           >
                             <Icono n="flecha-abajo" tam={18} />
                           </button>
