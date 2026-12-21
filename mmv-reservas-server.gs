@@ -11,7 +11,10 @@
 // MAX_ESPERA/iguales/ (firmas vivas verificadas en la copia 2026-12-19;
 // agenda propia desde Reservas/Espera, sin agendaDe)
 // esAdultoConfirmado_/mmvProp_/mmvActiva_/mmvSecretos_/mmvVerificarToken_/
-// mmvPinHuella_/mmvEvento_/mmvPilotos_/avisarPromovidos.
+// mmvPinHuella_/mmvEvento_/mmvPilotos_/mmvHmacHex_/mmvEsPiloto_/
+// avisarPromovidos. Orden obligatorio: Code.gs (H) → vinculación → este
+// archivo; si H no cargó, el guard de abajo desactiva solo este módulo
+// (dispatch ERROR_INTERNO) sin tumbar la app socio.
 // Las ediciones en archivos existentes están en EDICIONES-COPIA.md.
 //
 // Reglas que manda este archivo:
@@ -48,20 +51,55 @@
 // Encabezados: EDICIONES-COPIA.md los agrega a H en Code.gs; acá se
 // completan defensivamente para que pegar este archivo nunca rompa tab()
 // ni trunque columnas si la edición de H quedó a mitad.
-if (H.Reservas.indexOf('origen') < 0) H.Reservas.push('origen');
-if (H.Reservas.indexOf('promovida_en') < 0) H.Reservas.push('promovida_en');
-if (!H.MmvIdempotencia) H.MmvIdempotencia = ['clave_hash', 'socio_id', 'accion', 'params_hash', 'params_json', 'estado_fila', 'resultado_json', 'creado_en', 'vence_en'];
-if (!H.MmvAvisos) H.MmvAvisos = ['id', 'socio_id', 'fecha', 'hora', 'clase', 'creado_en', 'visto_en'];
+var MMV_H_OK_ = false;
+try {
+  if (typeof H !== 'undefined' && H && Array.isArray(H.Reservas) && Array.isArray(H.Espera)) {
+    if (H.Reservas.indexOf('origen') < 0) H.Reservas.push('origen');
+    if (H.Reservas.indexOf('promovida_en') < 0) H.Reservas.push('promovida_en');
+    if (!H.MmvIdempotencia) H.MmvIdempotencia = ['clave_hash', 'socio_id', 'accion', 'params_hash', 'params_json', 'estado_fila', 'resultado_json', 'creado_en', 'vence_en'];
+    if (!H.MmvAvisos) H.MmvAvisos = ['id', 'socio_id', 'fecha', 'hora', 'clase', 'creado_en', 'visto_en'];
+    MMV_H_OK_ = true;
+  }
+} catch (e) { MMV_H_OK_ = false; } // H en TDZ/ausente: no tumbar el proyecto
+function mmvDependenciasOk_() {
+  return MMV_H_OK_ && typeof tab === 'function' && typeof rows === 'function' &&
+    typeof mmvHmacHex_ === 'function' && typeof mmvEsPiloto_ === 'function' &&
+    typeof mmvVerificarToken_ === 'function' && typeof reconciliarTurno_ === 'function';
+}
 
 var MMV_RESERVAS_VERSION_CONTRATO = 1;
 var MMV_IDEM_VIGENCIA_MS = 48 * 3600 * 1000;
 var MMV_IDEM_EDAD_ABANDONO_MS = 2 * 60 * 1000; // F1: un tercero no abandona antes
-var MMV_ESCRITURAS_MAX_MIN = 20; // antifuerza de escritura por dispositivo
+var MMV_ESCRITURAS_MAX_MIN = 60; // reintentos OCUPADO no deben quemar el tope // antifuerza de escritura por dispositivo
 var MMV_AVISOS_MAX_FILAS = 200; // tope total de filas de visto (E4/F3)
-var MMV_HUERFANOS_POR_ESCRITURA = 5;
-var MMV_LOCK_ESPERA_MS = 5000; // ronda 4: 5 s, OCUPADO llega antes del corte cliente 15 s
+var MMV_HUERFANOS_POR_ESCRITURA = 1; // R6: huérfanos no retienen el candado; barrido cierra el resto
+var MMV_LOCK_ESPERA_MS = 12000; // R6: cola real medida; cliente corta 20 s y reintenta OCUPADO
 var MMV_IDEM_EDAD_MAX_EJECUTAR_MS = MMV_IDEM_EDAD_ABANDONO_MS; // I2: en_proceso sin efecto más viejo no se ejecuta
 var MMV_PROMO_SEQ_ = 0; // ronda 2: promovida_en única por promoción (aviso nuevo)
+// R6 retención: caché por ejecución (TTL corto) de Socios/Dispositivos/
+// horarios. Se limpia al autenticar cada pedido; dentro del candado se
+// reusa lo leído segundos antes, no se releen hojas enteras.
+var MMV_CACHE_ = { t: 0, socios: null, sociosMap: null, dispositivos: null, turnos: {} };
+function mmvCacheLimpiar_() { MMV_CACHE_ = { t: Date.now(), socios: null, sociosMap: null, dispositivos: null, turnos: {} }; }
+function mmvSocios_() { if (!MMV_CACHE_.socios) MMV_CACHE_.socios = rows('Socios', true); return MMV_CACHE_.socios; }
+function mmvSociosMap_() {
+  if (!MMV_CACHE_.sociosMap) { var m = {}; mmvSocios_().forEach(function (x) { m[nd(x.id)] = x; }); MMV_CACHE_.sociosMap = m; }
+  return MMV_CACHE_.sociosMap;
+}
+function mmvDispositivos_() { if (!MMV_CACHE_.dispositivos) MMV_CACHE_.dispositivos = rows('Dispositivos', true); return MMV_CACHE_.dispositivos; }
+// R6 B3: marcas idempotencia como epoch texto forzado 'e<ms>' (Sheets no
+// lo convierte a fecha). Parse robusto: epoch, ISO, dd/mm/yyyy hh:mm:ss.
+function mmvEpochTexto_(ms) { return 'e' + String(Math.round(ms)); }
+function mmvEpochMs_(v) {
+  if (v && typeof v.getTime === 'function') return v.getTime();
+  var t = String(v == null ? '' : v).trim();
+  var m = /^e(\d{10,})$/.exec(t) || /^(\d{13,})$/.exec(t);
+  if (m) return Number(m[1]);
+  var d = Date.parse(t); if (!isNaN(d)) return d;
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(t);
+  if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+  return NaN;
+}
 
 // ─── Tabla única de contrato/precedencia (E1) ─────────────────────────────
 // Fuente única: acción × estado/error × precedencia (menor = primero) ×
@@ -182,11 +220,12 @@ function mmvConLockEstricto_(fn) {
 // menor o sin cumple válido = NO_AUTORIZADO), dispositivo activo, época,
 // tope 90 días y pin_huella (cambio de PIN corta).
 function mmvAutenticar_(p, alcanceRequerido, escritura) {
+  mmvCacheLimpiar_();
   var secretos = mmvSecretos_();
   if (!secretos) return { error: 'NO_AUTORIZADO' };
   var d = mmvVerificarToken_(secretos.token, p && p.token);
   if (!d) return { error: 'NO_AUTORIZADO' };
-  var socio = rows('Socios', true).filter(function (s) { return String(s.id) === String(d.sid); })[0] || null;
+  var socio = mmvSocios_().filter(function (s) { return String(s.id) === String(d.sid); })[0] || null;
   if (!socio || socio.baja || !esAdultoConfirmado_(socio.cumple, hoyUY())) return { error: 'NO_AUTORIZADO' };
   // Token vivo sin alcance: efectivo según piloto de reservas (ver cabecera).
   var alcance = (d.alcance === 'reservas' || (!d.alcance && mmvEsPilotoReservas_(socio.id))) ? 'reservas' : 'lectura';
@@ -201,7 +240,7 @@ function mmvAutenticar_(p, alcanceRequerido, escritura) {
   return auth;
 }
 function mmvReverificarDispositivo_(auth) {
-  var disp = rows('Dispositivos', true).filter(function (x) { return String(x.dispositivo_id) === String(auth.did); })[0];
+  var disp = mmvDispositivos_().filter(function (x) { return String(x.dispositivo_id) === String(auth.did); })[0];
   if (!disp || String(disp.socio_id) !== String(auth.socio.id)) return false;
   if (disp.estado !== 'activo' || Number(disp.epoca) !== auth.payload.ep) return false;
   auth.topeMs = Date.parse(disp.tope_en);
@@ -214,7 +253,7 @@ function mmvReverificarDispositivo_(auth) {
 // otro candado, declarado en el informe E3); ninguna escritura NUEVA pasa
 // tras la revocación porque esta reverificación la frena.
 function mmvReverificarEnCandado_(auth, escritura) {
-  var socio = rows('Socios', true).filter(function (s) { return String(s.id) === String(auth.socio.id); })[0] || null;
+  var socio = mmvSocios_().filter(function (s) { return String(s.id) === String(auth.socio.id); })[0] || null;
   if (!socio || socio.baja || !esAdultoConfirmado_(socio.cumple, hoyUY())) return 'NO_AUTORIZADO';
   auth.socio = socio;
   if (!mmvReverificarDispositivo_(auth)) return 'NO_AUTORIZADO';
@@ -292,7 +331,7 @@ function mmvCargar_(fechaFoco) {
     var f = mmvFechaISO_(vR[i][0]); // R3: dd/mm/yyyy cuenta igual que ISO
     if (!f || (f !== fechaFoco && (f < hoy || f > hasta))) continue;
     reservas.push({
-      fila: i + 1, fecha: f, hora: mmvHoraNorm_(vR[i][1]), clase: String(vR[i][2] || ''),
+      fila: i + 1, fecha: f, hora: mmvHoraNorm_(vR[i][1]), clase: String(vR[i][2] || '').trim(),
       id: String(vR[i][3] || ''), nombre: String(vR[i][4] || ''),
       origen: iOr >= 0 ? String(vR[i][iOr] || '') : '',
       promovida_en: iPr >= 0 ? String(vR[i][iPr] || '') : ''
@@ -302,12 +341,11 @@ function mmvCargar_(fechaFoco) {
   for (var j = 1; j < vE.length; j++) {
     if (mmvFechaISO_(vE[j][0]) !== fechaFoco) continue;
     espera.push({
-      fila: j + 1, fecha: fechaFoco, hora: mmvHoraNorm_(vE[j][1]), clase: String(vE[j][2] || ''),
+      fila: j + 1, fecha: fechaFoco, hora: mmvHoraNorm_(vE[j][1]), clase: String(vE[j][2] || '').trim(),
       id: String(vE[j][3] || ''), nombre: String(vE[j][4] || '')
     });
   }
-  var socios = {};
-  rows('Socios', true).forEach(function (s) { socios[nd(s.id)] = s; });
+  var socios = mmvSociosMap_();
   // Ronda 4: hora ilegible en la fecha foco (Reservas/Espera) no cuenta
   // como libre ni como ocupada: frena la escritura (ver mmvEscritura_).
   var horasIlegibles = reservas.concat(espera).filter(function (r) { return !mmvHoraValida_(r.hora); }).length;
@@ -337,11 +375,19 @@ function mmvFilaEs_(v, filaObj) {
 function mmvBorrarFila_(snap, hoja, filaObj) {
   var sh = hoja === 'Reservas' ? snap.shR : snap.shE;
   var lista = hoja === 'Reservas' ? snap.reservas : snap.espera;
-  var v = sh.getDataRange().getDisplayValues(), filaReal = 0;
-  if (filaObj.fila >= 2 && filaObj.fila <= v.length && mmvFilaEs_(v[filaObj.fila - 1], filaObj)) {
-    filaReal = filaObj.fila;
-  } else {
-    for (var i = 1; i < v.length; i++) if (mmvFilaEs_(v[i], filaObj)) { filaReal = i + 1; break; }
+  var filaReal = 0;
+  // R6: primero solo la fila esperada (4 columnas); escaneo acotado a
+  // A:D solo si se corrió. Nunca releer la hoja entera por borrado.
+  if (filaObj.fila >= 2) {
+    var v1 = sh.getRange(filaObj.fila, 1, 1, 4).getDisplayValues();
+    if (v1[0] && mmvFilaEs_(v1[0], filaObj)) filaReal = filaObj.fila;
+  }
+  if (!filaReal) {
+    var ult = sh.getLastRow();
+    if (ult >= 2) {
+      var v = sh.getRange(2, 1, ult - 1, 4).getDisplayValues();
+      for (var i = 0; i < v.length; i++) if (mmvFilaEs_(v[i], filaObj)) { filaReal = i + 2; break; }
+    }
   }
   if (filaReal) {
     sh.deleteRow(filaReal);
@@ -392,13 +438,14 @@ function mmvActivo_(v) {
   return v === true || v === 1 || /^(1|si|sí|true|activo)$/i.test(String(v == null ? '' : v).trim());
 }
 function mmvTurnosDia_(fecha) {
-  // horariosTodos_() vivo: {activo,dia,hora,clase,cupo}; turnosEn filtra
-  // por día de la fecha. Inactivos fuera aunque turnosEn no los filtre.
-  return turnosEn(horariosTodos_(), fecha).filter(function (t) {
+  if (MMV_CACHE_.turnos[fecha]) return MMV_CACHE_.turnos[fecha];
+  var out = turnosEn(horariosTodos_(), fecha).filter(function (t) {
     return t.activo === undefined || mmvActivo_(t.activo);
   }).map(function (t) {
-    return { hora: mmvHoraNorm_(t.hora), clase: String(t.clase || ''), cupo: Number(t.cupo) || 0 };
+    return { hora: mmvHoraNorm_(t.hora), clase: String(t.clase || '').trim(), cupo: Number(t.cupo) || 0 };
   });
+  MMV_CACHE_.turnos[fecha] = out;
+  return out;
 }
 function mmvHorarioTurno_(fecha, hora, clase) {
   return mmvTurnosDia_(fecha).filter(function (t) { return t.hora === hora && t.clase === clase; })[0] || null;
@@ -412,11 +459,10 @@ function mmvTurnoValido_(fecha, hora, clase) {
 // Precedencia NO_DISPONIBLE (70) → TURNO_PASADO (80) para reservar/espera.
 function mmvValidarDisponible_(turno) {
   var hoy = hoyUY();
-  if (turno.fecha < hoy || turno.fecha > sumaDias(hoy, DIAS_RESERVA) || !mmvHorarioTurno_(turno.fecha, turno.hora, turno.clase)) {
-    throw mmvFallo_('NO_DISPONIBLE');
-  }
+  var t = mmvHorarioTurno_(turno.fecha, turno.hora, turno.clase);
+  if (turno.fecha < hoy || turno.fecha > sumaDias(hoy, DIAS_RESERVA) || !t) throw mmvFallo_('NO_DISPONIBLE');
   if (turno.fecha === hoy && turno.hora <= ahoraUY()) throw mmvFallo_('TURNO_PASADO');
-  return mmvHorarioTurno_(turno.fecha, turno.hora, turno.clase);
+  return t;
 }
 function mmvCuotaOk_(socio) {
   var e = estado(mmvFechaISO_(socio.vence) || socio.vence); // R3
@@ -647,12 +693,12 @@ function mmvIdemCerrar_(sh, fila, estadoFila, resultado) {
 // 2 min (F1): efecto presente → terminado con el estado natural; efecto
 // ausente → abandonada. Después reconcilia el turno (D2). Nunca ejecuta
 // la intención ajena. Devuelve cuántos cerró. B1: sin caché de fotos.
-function mmvResolverHuerfanos_(idem, excluirClaveHash, max, salida, eventos) {
+function mmvResolverHuerfanos_(idem, excluirClaveHash, max, salida, eventos, snapCache) {
   var ahora = Date.now(), cerrados = 0;
   var huerfanos = idem.filas.filter(function (f) {
     return f.estado_fila === 'en_proceso' && f.clave_hash !== excluirClaveHash &&
-      ahora - (Date.parse(f.creado_en) || 0) >= MMV_IDEM_EDAD_ABANDONO_MS;
-  }).sort(function (a, b) { return String(a.creado_en) < String(b.creado_en) ? -1 : 1; });
+      ahora - (mmvEpochMs_(f.creado_en) || 0) >= MMV_IDEM_EDAD_ABANDONO_MS;
+  }).sort(function (a, b) { return (mmvEpochMs_(a.creado_en) || 0) - (mmvEpochMs_(b.creado_en) || 0); });
   for (var i = 0; i < huerfanos.length && cerrados < max; i++) {
     var f = huerfanos[i];
     try { // I5: un huérfano con error no traba al resto ni a la escritura
@@ -666,7 +712,7 @@ function mmvResolverHuerfanos_(idem, excluirClaveHash, max, salida, eventos) {
       }
       // B1: foto fresca por huérfano; nunca reutilizar fotos de otra
       // fecha ni de antes de un borrado que corrió las filas.
-      var snap = mmvCargar_(turno.fecha);
+      var snap = (snapCache && snapCache[turno.fecha]) || mmvCargar_(turno.fecha);
       if (mmvEfectoPresente_(f.accion, f.socio_id, turno, snap)) {
         mmvIdemCerrar_(idem.sh, f.fila, 'terminado', { estado: MMV_ESTADO_NATURAL[f.accion] });
         f.estado_fila = 'terminado';
@@ -674,7 +720,8 @@ function mmvResolverHuerfanos_(idem, excluirClaveHash, max, salida, eventos) {
         mmvIdemCerrar_(idem.sh, f.fila, 'abandonada', null);
         f.estado_fila = 'abandonada';
       }
-      reconciliarTurno_(turno.fecha, turno.hora, turno.clase, salida, mmvCargar_(turno.fecha));
+      reconciliarTurno_(turno.fecha, turno.hora, turno.clase, salida, snap);
+      if (snapCache) snapCache[turno.fecha] = snap;
       eventos.push({ tipo: 'idem_huerfano_cerrado', socio: f.socio_id, detalle: f.accion + '|' + f.estado_fila });
       cerrados++;
     } catch (e) {
@@ -747,8 +794,9 @@ function mmvAgendaRespuesta_(auth, fecha) {
     if (mmvTurnosDia_(f).length) dias.push(f);
   }
   var fechaOk = dias.indexOf(fecha) >= 0 ? fecha : (dias[0] || hoy);
-  var normFila = function (r) { r.fecha = mmvFechaISO_(r.fecha) || ''; r.hora = mmvHoraNorm_(r.hora); return r; }; // R3
-  var resDia = rows('Reservas').map(normFila).filter(function (r) { return r.fecha === fechaOk; });
+  var normFila = function (r) { r.fecha = mmvFechaISO_(r.fecha) || ''; r.hora = mmvHoraNorm_(r.hora); r.clase = String(r.clase || '').trim(); return r; };
+  var todasRes = rows('Reservas').map(normFila);
+  var resDia = todasRes.filter(function (r) { return r.fecha === fechaOk; });
   var espDia = rows('Espera').map(normFila).filter(function (r) { return r.fecha === fechaOk; });
   var turnos = mmvTurnosDia_(fechaOk).map(function (t) {
     var ocupan = resDia.filter(function (r) { return r.hora === t.hora && r.clase === t.clase; });
@@ -762,7 +810,7 @@ function mmvAgendaRespuesta_(auth, fecha) {
       espera: fila.length, puesto: puesto
     };
   });
-  var mias = rows('Reservas').map(normFila).filter(function (r) {
+  var mias = todasRes.filter(function (r) {
     return nd(r.id) === nd(auth.socio.id) && r.fecha >= hoy && r.fecha <= hasta;
   }).map(function (r) { return { fecha: r.fecha, hora: r.hora, clase: r.clase }; })
     .sort(function (a, b) { return (a.fecha + a.hora) < (b.fecha + b.hora) ? -1 : 1; });
@@ -826,14 +874,15 @@ function mmvEscritura_(accion, p) {
       var claveHash = mmvClaveHash_(auth.secretos, turno.clave);
       var paramsHash = mmvParamsHash_(auth.secretos, auth.socio.id, accion, turno);
       var idem = mmvIdemLeer_();
-      mmvResolverHuerfanos_(idem, claveHash, MMV_HUERFANOS_POR_ESCRITURA, salida, eventos);
-      var snap = mmvCargar_(turno.fecha); // B1: foto fresca tras resolver huérfanos
+      var snapCache = {};
+      mmvResolverHuerfanos_(idem, claveHash, MMV_HUERFANOS_POR_ESCRITURA, salida, eventos, snapCache);
+      var snap = snapCache[turno.fecha] || mmvCargar_(turno.fecha);
       if (snap.horasIlegibles) { // ronda 4: cupo no contable, no se escribe
         eventos.push({ tipo: 'hora_ilegible', socio: auth.socio.id, detalle: turno.fecha });
-        return mmvErrorResp_('ERROR_INTERNO');
+        return mmvErrorResp_('NO_DISPONIBLE'); // definitivo: reintentar no arregla la celda
       }
       var propia = idem.filas.filter(function (f) { return f.clave_hash === claveHash; })[0] || null;
-      if (propia && Date.parse(propia.vence_en) <= Date.now()) {
+      if (propia && mmvEpochMs_(propia.vence_en) <= Date.now()) {
         // Fuera de vigencia (48 h): la clave se trata como nueva. El
         // cliente nunca reusa una clave vieja; el estado natural protege
         // igual contra duplicar el efecto.
@@ -856,7 +905,7 @@ function mmvEscritura_(accion, p) {
         if (propia.estado_fila === 'terminado') {
           var guardado = null;
           try { guardado = JSON.parse(propia.resultado_json || 'null'); } catch (e) { guardado = null; }
-          reconciliarTurno_(turno.fecha, turno.hora, turno.clase, salida, mmvCargar_(turno.fecha)); // D2 también en replay
+          reconciliarTurno_(turno.fecha, turno.hora, turno.clase, salida, snap); // D2 también en replay
           SpreadsheetApp.flush();
           if (!mmvResultadoValido_(guardado)) { // I1: nunca ok sin estado válido
             eventos.push({ tipo: 'idem_resultado_invalido', socio: auth.socio.id, detalle: accion });
@@ -879,9 +928,9 @@ function mmvEscritura_(accion, p) {
         // I2: en_proceso sin efecto y más viejo que la edad máxima no se
         // ejecuta (pudo haberse ejecutado y cancelado por fuera): caduca
         // y el socio toca de nuevo con clave nueva.
-        if (Date.now() - (Date.parse(propia.creado_en) || 0) > MMV_IDEM_EDAD_MAX_EJECUTAR_MS) {
+        if (Date.now() - (mmvEpochMs_(propia.creado_en) || 0) > MMV_IDEM_EDAD_MAX_EJECUTAR_MS) {
           mmvIdemCerrar_(idem.sh, propia.fila, 'abandonada', null);
-          reconciliarTurno_(turno.fecha, turno.hora, turno.clase, salida, mmvCargar_(turno.fecha));
+          reconciliarTurno_(turno.fecha, turno.hora, turno.clase, salida, snap);
           SpreadsheetApp.flush();
           return mmvConAgenda_(mmvErrorResp_('INTENCION_CADUCADA', { repetido: true }), auth, turno.fecha);
         }
@@ -890,8 +939,8 @@ function mmvEscritura_(accion, p) {
       var ahora = new Date();
       idem.sh.appendRow(seg([claveHash, String(auth.socio.id), accion, paramsHash,
         JSON.stringify({ fecha: turno.fecha, hora: turno.hora, clase: turno.clase }),
-        'en_proceso', '', ahora.toISOString(),
-        new Date(ahora.getTime() + MMV_IDEM_VIGENCIA_MS).toISOString()]));
+        'en_proceso', '', mmvEpochTexto_(ahora.getTime()),
+        mmvEpochTexto_(ahora.getTime() + MMV_IDEM_VIGENCIA_MS)]));
       var filaNueva = idem.sh.getLastRow();
       SpreadsheetApp.flush(); // en_proceso persistido antes de ejecutar
       return mmvEjecutarNucleo_(accion, auth, turno, snap, idem, filaNueva, salida, eventos);
@@ -988,6 +1037,7 @@ function mmvAvisoVisto(p) {
             mmvAvisoId_(r.fecha, r.hora, r.clase, r.promovida_en) === aviso;
         })[0];
         if (!propiaCorta) return mmvErrorResp_('NO_AUTORIZADO');
+        if (v.length - 1 >= MMV_AVISOS_MAX_FILAS) sh.deleteRows(2, Math.min(v.length - MMV_AVISOS_MAX_FILAS + 19, v.length - 1));
         var ahoraC = new Date().toISOString();
         sh.appendRow(seg([aviso, String(auth.socio.id), propiaCorta.fecha, propiaCorta.hora, propiaCorta.clase, ahoraC, ahoraC]));
         SpreadsheetApp.flush();
@@ -1044,7 +1094,8 @@ function mmvDespachar_(a, p) {
     mmvCancelarReserva: mmvCancelarReserva, mmvEspera: mmvEspera,
     mmvSalirEspera: mmvSalirEspera, mmvAvisoVisto: mmvAvisoVisto
   };
-  if (!Object.prototype.hasOwnProperty.call(mapa, a)) return null; // 'constructor'/'toString' no despachan
+  if (!Object.prototype.hasOwnProperty.call(mapa, a)) return null;
+  if (!mmvDependenciasOk_()) return mmvErrorResp_('ERROR_INTERNO');
   try { return mapa[a](p || {}); }
   catch (e) {
     try { console.error('mmvDespachar_ ' + a + ': ' + String((e && e.stack) || e).slice(0, 400)); } catch (x) {}
@@ -1144,7 +1195,7 @@ function mmvBarridoDiario() {
         if (pendientes.length > 20) quedaAlgo = true;
         // 3) Poda idempotencia vencida (48 h).
         idem = mmvIdemLeer_();
-        var vencidas = idem.filas.filter(function (f) { return Date.parse(f.vence_en) <= Date.now(); })
+        var vencidas = idem.filas.filter(function (f) { return mmvEpochMs_(f.vence_en) <= Date.now(); })
           .map(function (f) { return f.fila; }).sort(function (a, b) { return b - a; });
         resumen.podas.idempotencia = (resumen.podas.idempotencia || 0) + mmvBorrarFilasLote_(idem.sh, vencidas, 500);
         if (vencidas.length > 500) quedaAlgo = true;
@@ -1177,8 +1228,14 @@ function mmvBarridoDiario() {
         var shR = tab('Reservas'), vR = shR.getDataRange().getDisplayValues(), filasR = [];
         for (var m = 1; m < vR.length; m++) { var f3 = mmvFechaISO_(vR[m][0]); if (f3 && f3 < corte) filasR.push(m + 1); }
         filasR.sort(function (a, b) { return b - a; });
-        resumen.podas.reservas = (resumen.podas.reservas || 0) + mmvBorrarFilasLote_(shR, filasR, 500, mmvValidaFechaAntes_(corte));
-        if (filasR.length > 500) quedaAlgo = true;
+        // R6 B5: NO borrar reservas viejas por defecto. Solo con opt-in
+        // explícito + respaldo reciente registrado por el coach.
+        resumen.reservasViejas = filasR.length;
+        var respaldoMs = mmvEpochMs_(mmvProp_('MMV_RESPALDO_RESERVAS_EN') || '');
+        if (mmvProp_('MMV_BARRIDO_PODAR_RESERVAS') === '1' && respaldoMs > Date.now() - 7 * 864e5) {
+          resumen.podas.reservas = (resumen.podas.reservas || 0) + mmvBorrarFilasLote_(shR, filasR, 500, mmvValidaFechaAntes_(corte));
+          if (filasR.length > 500) quedaAlgo = true;
+        } else resumen.podas.reservas = 0;
         SpreadsheetApp.flush();
         return quedaAlgo;
       });
@@ -1213,7 +1270,7 @@ function mmvEsCopia_() {
   try { return /copia/i.test(SpreadsheetApp.getActive().getName()); } catch (e) { return false; }
 }
 function mmvReservasInstalarCopia() {
-  if (!mmvEsCopia_()) return { ok: false, error: 'NO_ES_COPIA' };
+  if (!mmvEsCopia_() || mmvProp_('MMV_PERMITIR_SIEMBRA') !== '1') return { ok: false, error: 'NO_ES_COPIA' };
   tab('MmvIdempotencia');
   tab('MmvAvisos');
   tab('Reservas'); // tab() completa encabezados hasta H.Reservas.length
