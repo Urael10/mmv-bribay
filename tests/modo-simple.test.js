@@ -87,4 +87,9 @@ test('error lectura simple nunca habla de reserva; días compactos y cuadro en c
   const css = leer('src/redisenio.css')
   assert.match(css, /\.turnos-dias\{display:flex;flex-wrap:nowrap;overflow-x:auto/)
   assert.match(css, /\.simple \.turnos-dias button \{ min-height: 46px; font-size: 16px; \}/)
+  // Regresión captura Cooper 2026-12-22: .pri es width:100%; en una fila de
+  // turno debe quedar auto o tapa hora/clase/cupos en 360px.
+  assert.match(css, /\.turno\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/)
+  assert.match(css, /\.turno > button\{width:auto;max-width:42vw/)
+  assert.match(css, /\.turnos-dias \.chip\{flex:0 0 auto;width:auto/)
 })
