@@ -36,8 +36,10 @@ const servicioCon = (fetchFn, storage = storageFalso()) =>
   crearServicioBribay({fetchFn, storage, ahora: () => new Date('2026-12-19T12:00:00Z')})
 
 test('normalización: minúsculas, sin guion, pegado con espacios y guion corrido', () => {
-  assert.equal(ALFABETO_CODIGO.length, 31)
-  for (const ambiguo of '0O1IL') assert.ok(!ALFABETO_CODIGO.includes(ambiguo))
+  assert.equal(ALFABETO_CODIGO.length, 32) // 31 de producción + L de la copia
+  for (const ambiguo of '0O1I') assert.ok(!ALFABETO_CODIGO.includes(ambiguo))
+  assert.ok(ALFABETO_CODIGO.includes('L'))
+  assert.equal(normalizarCodigo('LLLLL-LLLLL'), 'LLLLL-LLLLL')
   assert.equal(normalizarCodigo('abcde-23456'), CODIGO)
   assert.equal(normalizarCodigo('ABCDE23456'), CODIGO)
   assert.equal(normalizarCodigo('  abcde 23456 '), CODIGO)
@@ -45,7 +47,7 @@ test('normalización: minúsculas, sin guion, pegado con espacios y guion corrid
 })
 
 test('normalización: símbolos fuera del alfabeto y largos inválidos → null', () => {
-  for (const malo of ['ABCDE-23450', 'ABCDE-2345O', 'ABCDE-23451', 'ABCDE-2345I', 'ABCDE-2345L',
+  for (const malo of ['ABCDE-23450', 'ABCDE-2345O', 'ABCDE-23451', 'ABCDE-2345I',
     'ABCDE-2345', 'ABCDE-234567', '', null, undefined, '!!!!!-!!!!!'])
     assert.equal(normalizarCodigo(malo), null, String(malo))
 })
@@ -53,7 +55,7 @@ test('normalización: símbolos fuera del alfabeto y largos inválidos → null'
 test('formateo al tipear: guion tras 5, mayúsculas, filtra ambiguos, tope 10', () => {
   assert.equal(formatearEntradaCodigo('abcde2'), 'ABCDE-2')
   assert.equal(formatearEntradaCodigo('abcde23456'), CODIGO)
-  assert.equal(formatearEntradaCodigo('a0o1ilbcde23456'), 'ABCDE-23456')
+  assert.equal(formatearEntradaCodigo('a0o1ibcde23456'), 'ABCDE-23456')
   assert.equal(formatearEntradaCodigo('abcde23456789'), CODIGO)
   assert.equal(formatearEntradaCodigo(''), '')
 })

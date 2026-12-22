@@ -159,20 +159,20 @@ body .app .act-cta { min-height: 60px; }
 @media (prefers-reduced-motion: reduce) {
   body .app * { animation: none !important; transition: none !important; }
 }
-body.app .turnos{padding:2px 0 14px;border-bottom:1px solid var(--line)}
-body.app .turnos-dias{display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;gap:8px;margin:10px 0;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-body.app .turnos-dias::-webkit-scrollbar{display:none}
-body.app .turnos-dias .chip{flex:none;min-height:46px;padding:8px 16px;font-size:16px}
-body.app .turnos-actualizar{display:flex;justify-content:flex-end;margin:-2px 0 6px}
-body.app .turnos-actualizar button{min-height:44px;font-size:15px;padding:6px 14px}
-body.app .turnos-lista{list-style:none;margin:0;padding:0}
-body.app .turno{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
-body.app .turno-txt{flex:1;min-width:0;display:grid;gap:2px}
-body.app .turno-txt b{font-size:17px}
-body.app .turno-txt span{color:var(--muted);font-size:13px}
-body.app .turno.mia .turno-txt span{color:var(--lime)}
-body.app .turno-btn{min-height:52px;padding:0 22px;font-size:16px}
-body.app .turnos-aviso{color:var(--lime);font-weight:700}
+body .app .turnos{padding:2px 0 14px;border-bottom:1px solid var(--line)}
+body .app .turnos-dias{display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;gap:8px;margin:10px 0;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+body .app .turnos-dias::-webkit-scrollbar{display:none}
+body .app .turnos-dias .chip{flex:none;min-height:46px;padding:8px 16px;font-size:16px}
+body .app .turnos-actualizar{display:flex;justify-content:flex-end;margin:-2px 0 6px}
+body .app .turnos-actualizar button{min-height:44px;font-size:15px;padding:6px 14px}
+body .app .turnos-lista{list-style:none;margin:0;padding:0}
+body .app .turno{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+body .app .turno-txt{flex:1;min-width:0;display:grid;gap:2px}
+body .app .turno-txt b{font-size:17px}
+body .app .turno-txt span{color:var(--muted);font-size:13px}
+body .app .turno.mia .turno-txt span{color:var(--lime)}
+body .app .turno-btn{min-height:52px;padding:0 22px;font-size:16px}
+body .app .turnos-aviso{color:var(--lime);font-weight:700}
 
 /* Modo simple: blancos grandes, texto de acción ≥17px, 360px sin scroll horizontal */
 .simple { max-width: 100%; overflow-x: hidden; }

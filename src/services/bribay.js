@@ -8,8 +8,10 @@ export const BRIBAY_URL =
 export const CLAVE_TOKEN = 'mv_bribay_token'
 export const CLAVE_META = 'mv_bribay_meta'
 export const TIMEOUT_MS = 15000
-// Alfabeto de 31 símbolos del servidor (sin 0/O/1/I/L ambiguos).
-export const ALFABETO_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+// Alfabeto del servidor: producción genera 31 símbolos (sin 0/O/1/I/L);
+// se acepta también L (alfabeto de 32 de la copia) para no rechazar un
+// código válido de ese origen. 0/O/1/I siguen fuera.
+export const ALFABETO_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789L'
 const EN_ALFABETO = new Set(ALFABETO_CODIGO)
 export const PREFIJO_QR = 'BRIBAY-MMV:'
 
@@ -118,7 +120,7 @@ export function normalizarRutina(rutina, hechos) {
 export const MENSAJES = {
   CODIGO_INVALIDO:
     'Código no válido o vencido. Generá uno nuevo en Bribay y probá otra vez. Si falló varias veces seguidas, esperá un minuto.',
-  CODIGO_FORMATO: 'El código tiene 10 símbolos (sin 0, O, 1, I ni L). Revisalo y probá otra vez.',
+  CODIGO_FORMATO: 'El código tiene 10 símbolos (sin 0, O, 1 ni I). Revisalo y probá otra vez.',
   OCUPADO: 'El gimnasio está procesando otra cosa; probá en unos segundos.',
   NO_AUTORIZADO:
     'La vinculación dejó de ser válida (vencida, revocada o cambió tu PIN). Vinculá de nuevo con un código nuevo.',
@@ -157,7 +159,9 @@ export function normalizarTurnos(r) {
     const clase = textoCorto(t.clase, 60)
     if (!hora || !clase) return null
     const cupo = Math.max(0, Math.min(200, Math.floor(+t.cupo) || 0))
-    const usados = Math.max(0, Math.min(cupo || 200, Math.floor(+t.usados) || 0))
+    // Sobrecupo fiel: usados puede superar cupo (carrera/carga manual);
+    // no recortar a cupo, libres ya queda en 0. Tope solo anti-absurdo.
+    const usados = Math.max(0, Math.min(10000, Math.floor(+t.usados) || 0))
     return {
       hora, clase, cupo, usados,
       libres: Math.max(0, cupo - usados),
@@ -193,7 +197,7 @@ export function normalizarTurnos(r) {
         const f = fechaOk(a?.fecha), t = turno({...a, cupo: 1, usados: 0})
         return f && t && typeof a.id === 'string' && a.id &&
           mias.some(m => m.fecha === f && m.hora === t.hora && m.clase === t.clase)
-          ? {id: a.id.slice(0, 80), fecha: f, hora: t.hora, clase: t.clase, origen: 'espera'}
+          ? {id: a.id.slice(0, 200), fecha: f, hora: t.hora, clase: t.clase, origen: 'espera'}
           : null
       })
       .filter(Boolean)
@@ -356,6 +360,15 @@ export function crearServicioBribay({
     return {...norm, socio: {nombre: textoCorto(r.socio?.nombre) || ''}}
   }
 
+  // Renovación del servidor: campo token + vence_en (contrato vivo de
+  // vinculación, no tokenRenovado). Se guarda como en rutinaInterna.
+  function guardarTokenRenovado(r, tokenActual) {
+    if (typeof r.token !== 'string' || !r.token.trim() || r.token === tokenActual) return
+    try {
+      const meta = validarMeta({...(leerMeta() || {}), vence_en: r.vence_en})
+      guardarVinculo(r.token, meta)
+    } catch { /* conserva el token viejo */ }
+  }
   const ERRORES_TURNO = ['OCUPADO', 'NO_AUTORIZADO', 'SIN_CUPO', 'CUOTA_VENCIDA', 'YA_TIENE_TURNO', 'TURNO_PASADO', 'NO_DISPONIBLE', 'ESPERA_LLENA', 'HAY_CUPO', 'PARAMETROS_INVALIDOS', 'CLAVE_REUTILIZADA', 'INTENCION_CADUCADA', 'ERROR_INTERNO', 'LIMITE', 'SERVICIO_PAUSADO']
   async function turnosInterno(fecha) {
     const token = leerToken()
@@ -365,6 +378,7 @@ export function crearServicioBribay({
     if (!r.ok) throw new ErrorBribay(ERRORES_TURNO.includes(r.error) ? r.error : 'NO_AUTORIZADO')
     const norm = normalizarTurnos(r)
     if (!norm) throw new ErrorBribay('RED', MENSAJES.RED_TURNOS)
+    guardarTokenRenovado(r, token)
     return norm
   }
   // Reservar/cancelar/espera: un reintento automático ante red/timeout/ocupado
@@ -384,10 +398,25 @@ export function crearServicioBribay({
         const r = await pedir(accion, {token, v: 1, fecha, hora, clase, idempotencia}, MENSAJES.RED_TURNOS)
         if (r.v !== 1) throw new ErrorBribay('RED', MENSAJES.RED_TURNOS)
         if (!r.ok) throw ERRORES_TURNO.includes(r.error) ? new ErrorBribay(r.error) : new ErrorBribay('RED', MENSAJES.RED_TURNOS)
+        guardarTokenRenovado(r, token)
+        const base = {
+          estado: typeof r.estado === 'string' ? r.estado : 'confirmado',
+          repetido: r.repetido === true
+        }
+        // R7: la escritura ya no trae agenda (agenda_pendiente); se
+        // re-consulta mmvTurnos. Si la re-consulta falla, el estado
+        // confirmado manda igual y la UI recarga sin pisar con vacío.
+        if (r.agenda_pendiente === true || !Array.isArray(r.turnos)) {
+          try {
+            const agenda = await turnosInterno(fecha)
+            return {...base, ...agenda, agendaPendiente: false}
+          } catch {
+            return {...base, agendaPendiente: true, turnos: [], mias: [], dias: [], hoy: '', fecha, estadoCuota: 'activa', vence: '', avisos: [], v: 1}
+          }
+        }
         const norm = normalizarTurnos(r)
         return {
-          estado: typeof r.estado === 'string' ? r.estado : 'confirmado',
-          repetido: r.repetido === true,
+          ...base,
           ...(norm || {turnos: [], mias: [], dias: [], hoy: '', fecha, estadoCuota: 'activa', vence: '', avisos: [], v: 0})
         }
       } catch (e) {

@@ -24,6 +24,11 @@ describe('turnos Bribay: contrato y normalización', () => {
     assert.equal(n.turnos[1].libres, 0)
     assert.equal(n.estadoCuota, 'activa')
   })
+it('sobrecupo fiel: usados no se recorta a cupo', () => {
+    const n = normalizarTurnos({turnos: [{hora: '18:00', clase: 'F Cross', cupo: 6, usados: 9}]})
+    assert.equal(n.turnos[0].usados, 9)
+    assert.equal(n.turnos[0].libres, 0)
+  })
   it('descarta turnos deformes y cuota desconocida no inventa vencida', () => {
     const n = normalizarTurnos({turnos: [{hora: 'x', clase: 'Y'}, null], estadoCuota: 'rara'})
     assert.deepEqual(n.turnos, [])
@@ -78,6 +83,36 @@ describe('turnos Bribay: reservar fiel e idempotente', () => {
       )
       assert.equal(n, 1)
     }
+  })
+
+  it('R7 escritura sin agenda: re-consulta mmvTurnos y fusiona', async () => {
+    const acciones = []
+    const s = crearServicioBribay({
+      storage: storage(),
+      fetchFn: async (u, o) => {
+        const cuerpo = JSON.parse(o.body); acciones.push(cuerpo.a)
+        if (cuerpo.a === 'mmvReservar') return resp({ok: true, v: 1, estado: 'reservado', agenda_pendiente: true, fecha: '2026-12-21'})
+        return resp({...agenda, mias: [{fecha: '2026-12-21', hora: '16:00', clase: 'Funcional Cross'}]})
+      }
+    })
+    const r = await s.reservarTurno({fecha: '2026-12-21', hora: '16:00', clase: 'Funcional Cross', clave: 'k7'})
+    assert.deepEqual(acciones, ['mmvReservar', 'mmvTurnos'])
+    assert.equal(r.estado, 'reservado')
+    assert.equal(r.agendaPendiente, false)
+    assert.equal(r.mias.length, 1)
+  })
+  it('R7 re-consulta caída: estado confirmado manda, agendaPendiente sin inventar', async () => {
+    const s = crearServicioBribay({
+      storage: storage(),
+      fetchFn: async (u, o) => {
+        const cuerpo = JSON.parse(o.body)
+        if (cuerpo.a === 'mmvReservar') return resp({ok: true, v: 1, estado: 'reservado', agenda_pendiente: true, fecha: '2026-12-21'})
+        throw new Error('red caída')
+      }
+    })
+    const r = await s.reservarTurno({fecha: '2026-12-21', hora: '16:00', clase: 'Funcional Cross', clave: 'k6'})
+    assert.equal(r.estado, 'reservado')
+    assert.equal(r.agendaPendiente, true)
   })
   it('cancelar usa mmvCancelarReserva con idempotencia', async () => {
     let cuerpo
@@ -222,5 +257,27 @@ describe('rutina Bribay: E3j pausa no es vínculo inválido', () => {
   it('SERVICIO_PAUSADO en rutina se distingue de NO_AUTORIZADO', async () => {
     const s = crearServicioBribay({storage: storage(), fetchFn: async () => resp({ok: false, error: 'SERVICIO_PAUSADO'})})
     await assert.rejects(s.leerRutinaDia(), e => e.codigo === 'SERVICIO_PAUSADO' && /vínculo sigue/.test(e.message))
+  })
+})
+
+describe('turnos Bribay: renovación de token', () => {
+  it('respuesta de reservar con token nuevo lo guarda', async () => {
+    const st = storage()
+    const s = crearServicioBribay({
+      storage: st,
+      fetchFn: async () => resp({...agenda, estado: 'reservado', token: 'tok-nuevo', vence_en: '2027-02-01T00:00:00.000Z'})
+    })
+    const r = await s.reservarTurno({fecha: '2026-12-21', hora: '16:00', clase: 'Funcional Cross', clave: 'k-renov'})
+    assert.equal(r.estado, 'reservado')
+    assert.equal(st.getItem(CLAVE_TOKEN), 'tok-nuevo')
+  })
+  it('respuesta de turnos con token nuevo lo guarda', async () => {
+    const st = storage()
+    const s = crearServicioBribay({
+      storage: st,
+      fetchFn: async () => resp({...agenda, token: 'tok-nuevo-2', vence_en: '2027-02-01T00:00:00.000Z'})
+    })
+    await s.turnos('2026-12-21')
+    assert.equal(st.getItem(CLAVE_TOKEN), 'tok-nuevo-2')
   })
 })

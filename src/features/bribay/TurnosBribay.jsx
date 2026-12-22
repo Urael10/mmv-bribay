@@ -42,7 +42,8 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
     [confirmar, setConfirmar] = useState(null), // simple: {accion, t} esperando Sí/Volver
     [pendiente, setPendiente] = useState(() => (simple ? validarIntencion(cfg(CLAVE_INTENCION)) : null)),
     [revisada, setRevisada] = useState(false),
-    [avisoRenovar, setAvisoRenovar] = useState('')
+    [avisoRenovar, setAvisoRenovar] = useState(''),
+    [reservaConfirmada, setReservaConfirmada] = useState(null)
   const claves = useRef({}) // idempotencia por intención: reintentar no duplica
 
   const cargar = useCallback(
@@ -150,12 +151,15 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
       const r = await fn({fecha: fechaTurno, hora: t.hora, clase: t.clase, clave: intencion.clave})
       delete claves.current[claveAccion]
       if (simple) borrarIntencion()
-      if (r.turnos?.length || r.mias) {
+      if (r.agendaPendiente) {
+        // Estado confirmado sin agenda: recargar fiel, no pisar con vacío.
+        await cargar(fechaTurno, {silencioso: true})
+      } else if (r.turnos?.length || r.mias) {
         setDatos(d => ({...(d || {}), ...r, fecha: fechaTurno}))
         onDatos?.(r)
       }
       let extra = ''
-      if (accion === 'reservar' && ['reservado', 'ya_reservado'].includes(r.estado)) extra = await avisoTrasReserva(fechaTurno, t)
+      if (accion === 'reservar' && ['reservado', 'ya_reservado'].includes(r.estado)) { setReservaConfirmada({fecha: fechaTurno, hora: t.hora, clase: t.clase}); extra = await avisoTrasReserva(fechaTurno, t) }
       if (accion === 'cancelar' && ['cancelado', 'ya_cancelado'].includes(r.estado)) await avisoTrasCancelacion(fechaTurno, t)
       setAviso(
         (r.repetido
@@ -345,7 +349,7 @@ export default function TurnosBribay({onVincular, datosIniciales = null, onDatos
         </div>
       )}
       {!datos && cargando && <p className="mu">Leyendo turnos y cupos de Bribay…</p>}
-      {datos && !datos.turnos.length && (
+      {datos && !datos.turnos.length && !((datos.mias || []).some(m => m.fecha === fecha) || reservaConfirmada?.fecha === fecha) && (
         <p className="mu">No hay clases {etiquetaDia(fecha, datos.hoy).toLowerCase()}. Probá mañana.</p>
       )}
       <ul className="turnos-lista">
